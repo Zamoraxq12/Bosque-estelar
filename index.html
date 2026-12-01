@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bosque Estelar · Three.js</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #05070c; font-family: system-ui, Segoe UI, Roboto, sans-serif; color: #eaf6ff; user-select: none; }
+    canvas { display: block; }
+    body.jugando canvas { cursor: none; }
+    .hidden { display: none !important; }
+
+    .caja { padding: 10px 16px; border-radius: 12px; background: rgba(5, 12, 30, .65); border: 1px solid rgba(120, 255, 220, .25); backdrop-filter: blur(4px); }
+    #hud { position: fixed; top: 14px; left: 14px; right: 260px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15px; width: fit-content; }
+    #hud b { color: #7fffe0; }
+    #vidas { color: #ff6b6b !important; letter-spacing: 2px; }
+    #hudBosque b { color: #9dff7a !important; }
+    #hudEnemigos b { color: #ff6b6b !important; }
+    .moneda { display: inline-block; width: .85em; height: .85em; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, #f5b900 55%, #a87400); vertical-align: -1px; margin-right: 4px; box-shadow: 0 0 6px rgba(255, 200, 0, .5); }
+    #monedas { color: #ffd34d !important; }
+
+    #radar { position: fixed; top: 14px; right: 14px; font-size: 14px; }
+    #flecha { display: inline-block; color: #7fffe0; font-size: 20px; }
+
+    #info { position: fixed; bottom: 12px; left: 14px; font-size: 12px; opacity: .8; padding: 6px 10px; border-radius: 8px; background: rgba(5, 12, 30, .55); max-width: 46vw; }
+
+    #arma { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: min(380px, 60vw); font-size: 13px; text-align: center; }
+    .barra { height: 10px; margin-top: 5px; border-radius: 5px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+    #calorRelleno { height: 100%; width: 0; background: linear-gradient(90deg, #2de2b5, #ffd34d, #ff4d4d); }
+    #arma.bloqueado #calorRelleno { background: #ff3b3b; animation: parpadeo .3s infinite alternate; }
+    @keyframes parpadeo { from { opacity: 1; } to { opacity: .4; } }
+    #misil { margin-top: 6px; opacity: .9; }
+
+    #mira { position: fixed; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; border: 2px solid rgba(127, 255, 224, .9); border-radius: 50%; }
+    #mira::before, #mira::after { content: ""; position: absolute; background: rgba(127, 255, 224, .9); }
+    #mira::before { left: 50%; top: -8px; bottom: -8px; width: 2px; margin-left: -1px; }
+    #mira::after { top: 50%; left: -8px; right: -8px; height: 2px; margin-top: -1px; }
+    #mira.caliente { border-color: #ff4d4d; }
+
+    #barraJefe { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); width: min(560px, 80vw); text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 3px; color: #ff9b9b; }
+    #barraJefe .barra { height: 14px; border: 1px solid #ff6b6b; background: rgba(60, 0, 0, .7); }
+    #vidaJefe { height: 100%; width: 100%; background: linear-gradient(90deg, #ff3b3b, #ffb347); transition: width .12s; }
+
+    #aviso { position: fixed; top: 34%; left: 50%; transform: translate(-50%, -50%); font-size: 46px; font-weight: 800; color: #ff6b6b; text-shadow: 0 0 22px #ff0000; text-align: center; pointer-events: none; letter-spacing: 2px; }
+    #aviso small { display: block; font-size: 18px; font-weight: 500; color: #ffd6d6; margin-top: 6px; letter-spacing: 0; }
+    #ganancia { position: fixed; top: 110px; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: 800; color: #ffd34d; text-shadow: 0 0 10px rgba(255, 180, 0, .7); pointer-events: none; opacity: 0; transition: opacity .3s, top .3s; }
+    #ganancia.ver { opacity: 1; top: 100px; }
+
+    .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(5,12,30,.55), rgba(0,0,0,.85)); overflow-y: auto; padding: 20px; }
+    .panel { width: min(580px, 94vw); padding: 26px 30px; border-radius: 18px; text-align: center; background: rgba(8, 18, 40, .93); border: 1px solid rgba(120, 255, 220, .35); box-shadow: 0 0 40px rgba(60, 255, 200, .15); margin: auto; }
+    .panel.ancho { width: min(900px, 96vw); }
+    .panel h1 { margin: 0 0 6px; font-size: 40px; letter-spacing: 2px; color: #7fffe0; }
+    .panel h2 { margin: 0 0 10px; color: #7fffe0; }
+    .panel p { line-height: 1.5; opacity: .92; }
+    .controles { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; text-align: left; margin: 16px auto; width: fit-content; font-size: 14px; }
+    kbd { background: #1b2a4a; border: 1px solid #3a5585; border-radius: 5px; padding: 1px 7px; font-family: inherit; }
+    button { margin-top: 12px; padding: 12px 30px; font-size: 17px; font-weight: 600; cursor: pointer; border: none; border-radius: 10px; background: #2de2b5; color: #04121c; }
+    button:hover:not(:disabled) { background: #7fffe0; }
+    button:disabled { background: #2a3550; color: #7d8aa8; cursor: not-allowed; }
+
+    #mejoras { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 16px 0 6px; text-align: left; }
+    .mejora { padding: 14px; border-radius: 12px; background: rgba(20, 35, 65, .8); border: 1px solid rgba(120, 255, 220, .18); display: flex; flex-direction: column; }
+    .mejora .nombre { font-weight: 700; color: #7fffe0; }
+    .mejora .desc { font-size: 13px; opacity: .85; margin: 4px 0 8px; flex: 1; }
+    .mejora button { margin-top: 8px; padding: 8px 12px; font-size: 15px; }
+    .punto { display: inline-block; width: 14px; height: 6px; border-radius: 3px; margin-right: 4px; background: #2a3550; }
+    .punto.lleno { background: #2de2b5; }
+    .saldo { font-size: 20px; font-weight: 700; color: #ffd34d; }
+
+    #flash { position: fixed; inset: 0; pointer-events: none; background: #ff2b2b; opacity: 0; transition: opacity .25s; }
+    #errorCarga { display: none; position: fixed; bottom: 12px; right: 12px; max-width: 520px; z-index: 99; padding: 12px 16px; border-radius: 10px; background: #3a0d12; border: 1px solid #ff6b6b; color: #ffd6d6; font-size: 13px; line-height: 1.4; }
+  </style>
+
+  <!-- Import map: igual que en las semanas 7, 8 y 11 -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="hud" class="caja hidden">
+    <div>Nivel <b id="nivel">1</b></div>
+    <div>Cristales <b id="puntos">0</b>/<span id="meta">0</span></div>
+    <div>Tiempo <b id="tiempo">60</b></div>
+    <div>Vidas <b id="vidas">❤❤❤</b></div>
+    <div><span class="moneda"></span><b id="monedas">0</b></div>
+    <div>Puntos <b id="total">0</b></div>
+    <div id="hudBosque" class="hidden">Bosque <b id="bosquePct">100%</b></div>
+    <div id="hudEnemigos" class="hidden">Invasores <b id="enemigosN">0</b></div>
+  </div>
+  <div id="radar" class="caja hidden"><span id="radarTexto">Cristal más cercano:</span> <span id="flecha">↑</span> <b id="distancia">0</b> m</div>
+  <div id="barraJefe" class="hidden">NAVE NODRIZA<div class="barra"><div id="vidaJefe"></div></div></div>
+  <div id="arma" class="caja hidden">Calor del cañón<div class="barra"><div id="calorRelleno"></div></div><div id="misil"></div></div>
+  <div id="info" class="hidden"></div>
+  <div id="mira" class="hidden"></div>
+  <div id="ganancia"></div>
+  <div id="aviso" class="hidden"></div>
+  <div id="flash"></div>
+  <div id="errorCarga"></div>
+
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h1>BOSQUE ESTELAR</h1>
+      <p><b>Fase 1:</b> recoge los cristales del bosque generado con <b>L-Systems</b>.<br>
+         <b>Fase 2:</b> naves invasoras vienen a derribar los árboles: destrúyelas.<br>
+         <b>Fase 3:</b> derrota a la <b>Nave Nodriza</b>. Con las monedas mejora tu nave.</p>
+      <div class="controles">
+        <span><kbd>W</kbd> <kbd>S</kbd></span><span>Avanzar / retroceder</span>
+        <span><kbd>A</kbd> <kbd>D</kbd></span><span>Girar</span>
+        <span><kbd>E</kbd> <kbd>Q</kbd></span><span>Subir / bajar</span>
+        <span><kbd>Shift</kbd></span><span>Turbo</span>
+        <span>Mouse</span><span>Apuntar con la mira</span>
+        <span>Clic / <kbd>Espacio</kbd></span><span>Disparar (cuidado con el calor)</span>
+        <span><kbd>F</kbd></span><span>Misil teledirigido (se compra en la tienda)</span>
+        <span><kbd>R</kbd> / <kbd>P</kbd></span><span>Wireframe / pixelado (rasterización)</span>
+      </div>
+      <button id="btnJugar">Jugar</button>
+      <p id="record" style="font-size:13px;opacity:.7"></p>
+    </div>
+  </div>
+
+  <div id="tienda" class="overlay hidden">
+    <div class="panel ancho">
+      <h2>¡Nivel completado!</h2>
+      <p id="textoNivel"></p>
+      <div class="saldo"><span class="moneda"></span><span id="monedasTienda">0</span> monedas</div>
+      <div id="mejoras"></div>
+      <button id="btnSiguiente">Siguiente nivel</button>
+    </div>
+  </div>
+
+  <div id="gameOver" class="overlay hidden">
+    <div class="panel">
+      <h2>Fin del juego</h2>
+      <p id="textoFin"></p>
+      <button id="btnReintentar">Reintentar</button>
+    </div>
+  </div>
+
+  <!-- Diagnóstico: si el juego no carga, muestra el motivo en pantalla -->
+  <script>
+    window.__juegoListo = false;
+    function __mostrarError(msg) {
+      var d = document.getElementById('errorCarga');
+      if (!d) return;
+      d.style.display = 'block';
+      d.innerHTML += '<div>' + String(msg).replace(/</g, '&lt;') + '</div>';
+    }
+    window.addEventListener('error', function (e) {
+      __mostrarError('Error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'desconocido') + (e.lineno ? ' (línea ' + e.lineno + ')' : ''));
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) { __mostrarError('Error: ' + (e.reason && e.reason.message || e.reason)); });
+    setTimeout(function () {
+      if (!window.__juegoListo) __mostrarError('El juego no terminó de cargar. Revisa tu conexión a internet (Three.js se descarga del CDN) y abre la consola con F12 para ver el detalle.');
+    }, 8000);
+  </script>
+
+  <script type="module">
+// ============================================================
+//  BOSQUE ESTELAR · Proyecto final Computación Gráfica y Visual
+//  Three.js r180 · L-Systems · GLB · Shaders · Morphing · Raster
+// ============================================================
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ---------------- CONFIGURACIÓN ----------------
+const MUNDO = 90;              // la nave se mueve entre -MUNDO y +MUNDO en X y Z
+const ALTURA_MIN = 1.5;
+const ALTURA_MAX = 22;
+const TIEMPO_NIVEL = 60;       // segundos de la fase de cristales
+const NUM_CRISTALES = 14;
+const RADIO_NAVE = 1.1;
+const AJUSTE_ROTACION_GLB = Math.PI; // si tu nave.glb mira hacia otro lado, cambia este valor
+
+const EJE_X = new THREE.Vector3(1, 0, 0);
+const EJE_Y = new THREE.Vector3(0, 1, 0);
+const EJE_Z = new THREE.Vector3(0, 0, 1);
+
+const $ = (id) => document.getElementById(id);
+const mostrar = (id, si) => $(id).classList.toggle('hidden', !si);
+
+// ============================================================
+// 1. RENDERER, ESCENA, CÁMARA
+// ============================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1026);
+scene.fog = new THREE.Fog(0x0b1026, 45, 170);
+
+// Matriz PROJECTION: perspectiva (FOV, aspect, near, far)
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(0, 8, 20);
+
+// ============================================================
+// 2. ILUMINACIÓN
+// ============================================================
+scene.add(new THREE.HemisphereLight(0x8fb3ff, 0x1a2b10, 0.7));
+const sol = new THREE.DirectionalLight(0xfff1d0, 2.2);
+sol.position.set(40, 80, 30);
+sol.castShadow = true;
+sol.shadow.mapSize.set(2048, 2048);
+Object.assign(sol.shadow.camera, { left: -100, right: 100, top: 100, bottom: -100, near: 1, far: 250 });
+scene.add(sol);
+const luzNave = new THREE.PointLight(0x7fffe0, 0, 18);
+scene.add(luzNave);
+
+// ============================================================
+// 3. SUELO CON TEXTURA
+// ============================================================
+function crearTexturaSuelo() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2b4621';
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 5000; i++) {
+    const v = 25 + Math.random() * 55;
+    g.fillStyle = `rgb(${(v * 0.55) | 0},${(v + 25) | 0},${(v * 0.4) | 0})`;
+    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  g.strokeStyle = 'rgba(120,255,200,0.12)';
+  g.lineWidth = 2;
+  g.strokeRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(30, 30);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const matSuelo = new THREE.MeshStandardMaterial({ map: crearTexturaSuelo(), roughness: 0.95 });
+const suelo = new THREE.Mesh(new THREE.PlaneGeometry(MUNDO * 2 + 60, MUNDO * 2 + 60), matSuelo);
+suelo.rotation.x = -Math.PI / 2;
+suelo.receiveShadow = true;
+scene.add(suelo);
+new THREE.TextureLoader().load('./textures/suelo.jpg', (tex) => {
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(30, 30);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  matSuelo.map = tex;
+  matSuelo.needsUpdate = true;
+}, undefined, () => {});
+
+const borde = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(MUNDO * 2, ALTURA_MAX + 2, MUNDO * 2)),
+  new THREE.LineBasicMaterial({ color: 0x2de2b5, transparent: true, opacity: 0.25 })
+);
+borde.position.y = (ALTURA_MAX + 2) / 2;
+scene.add(borde);
+
+{ // estrellas
+  const n = 1500, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3().randomDirection();
+    v.y = Math.abs(v.y) * 0.8 + 0.1;
+    v.normalize().multiplyScalar(220);
+    pos.set([v.x, v.y, v.z], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.8, fog: false })));
+}
+
+// ============================================================
+// 4. L-SYSTEM (Semana 11)
+// ============================================================
+const AXIOMA = 'F';
+const REGLAS = { F: 'FF[+F][-F][&F][^F]' };
+
+function generarCadena(axioma, iteraciones) {
+  let cadena = axioma;
+  for (let i = 0; i < iteraciones; i++) {
+    let nueva = '';
+    for (const s of cadena) nueva += REGLAS[s] ?? s;
+    cadena = nueva;
+  }
+  return cadena;
+}
+
+function mulberry32(a) { // aleatorio con semilla
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Tortuga 3D: F avanza, + - giran en Z, & ^ giran en X, [ ] usan la pila
+function interpretarArbol(cadena, base, p, rand, ramas, hojas) {
+  let pos = base.clone();
+  let q = new THREE.Quaternion();
+  let prof = 0;
+  const pila = [];
+  const qTmp = new THREE.Quaternion();
+  const min = base.clone(), max = base.clone();
+  const girar = (eje, ang) => { qTmp.setFromAxisAngle(eje, ang); q.multiply(qTmp); };
+  const ang = () => p.angulo * (0.8 + rand() * 0.4);
+
+  for (let i = 0; i < cadena.length; i++) {
+    const s = cadena[i];
+    switch (s) {
+      case 'F': {
+        const largo = p.longitud * Math.pow(p.factorLongitud, prof);
+        const radio = p.radio * Math.pow(p.factorRadio, prof);
+        const dir = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+        const fin = pos.clone().addScaledVector(dir, largo);
+        const centro = pos.clone().lerp(fin, 0.5);
+        ramas.push(new THREE.Matrix4().compose(centro, q.clone(), new THREE.Vector3(radio, largo, radio)));
+        min.min(fin); max.max(fin);
+        pos = fin;
+        const sig = cadena[i + 1];
+        if (sig === ']' || sig === undefined) {
+          const e = p.hoja * (0.7 + rand() * 0.6);
+          hojas.push(new THREE.Matrix4().compose(pos.clone(), q.clone(), new THREE.Vector3(e, e, e)));
+        }
+        break;
+      }
+      case '+': girar(EJE_Z, ang()); break;
+      case '-': girar(EJE_Z, -ang()); break;
+      case '&': girar(EJE_X, ang()); break;
+      case '^': girar(EJE_X, -ang()); break;
+      case '[':
+        pila.push({ pos: pos.clone(), q: q.clone(), prof });
+        prof++;
+        girar(EJE_Y, rand() * Math.PI * 2);
+        break;
+      case ']':
+        ({ pos, q, prof } = pila.pop());
+        break;
+    }
+  }
+  return { min, max };
+}
+
+function parametrosNivel(n) {
+  return {
+    iteraciones: 3,
+    anguloGrados: Math.min(22 + n * 4, 42),
+    arboles: Math.min(30 + n * 10, 85),
+    meta: 5 + n * 3,
+  };
+}
+
+const geoRama = new THREE.CylinderGeometry(0.65, 1, 1, 6);
+const geoHoja = new THREE.IcosahedronGeometry(1, 0);
+const matRama = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.9 });
+const matHoja = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, flatShading: true });
+
+let bosque = null;
+let mallasBosque = null;
+let matricesRamas = [];   // matrices originales (para animar la caída)
+let matricesHojas = [];
+let colisionadores = [];  // un registro por árbol
+let infoBosque = {};
+
+function construirBosque(nivel, semilla) {
+  if (bosque) {
+    scene.remove(bosque);
+    bosque.children.forEach((m) => m.dispose());
+  }
+  const rand = mulberry32(semilla);
+  const pn = parametrosNivel(nivel);
+  const cadena = generarCadena(AXIOMA, pn.iteraciones);
+  const ramas = [], hojas = [];
+  colisionadores = [];
+
+  const bases = [];
+  for (let t = 0; t < pn.arboles; t++) {
+    let base = null;
+    for (let intento = 0; intento < 40 && !base; intento++) {
+      const x = (rand() * 2 - 1) * (MUNDO - 6);
+      const z = (rand() * 2 - 1) * (MUNDO - 6);
+      if (x * x + z * z < 15 * 15) continue;
+      if (bases.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < 7 * 7)) continue;
+      base = new THREE.Vector3(x, 0, z);
+    }
+    if (!base) continue;
+    bases.push(base);
+
+    const longitud = 0.95 + rand() * 0.45;
+    const p = {
+      angulo: THREE.MathUtils.degToRad(pn.anguloGrados),
+      longitud, factorLongitud: 0.62, radio: 0.3, factorRadio: 0.55, hoja: 0.55,
+    };
+    const r0 = ramas.length, h0 = hojas.length;
+    const { min, max } = interpretarArbol(cadena, base, p, rand, ramas, hojas);
+    const altoTronco = Math.pow(2, pn.iteraciones) * longitud * 0.85;
+    const centro = min.clone().add(max).multiplyScalar(0.5);
+    centro.y = Math.max(centro.y, altoTronco);
+    const tam = max.clone().sub(min);
+    colisionadores.push({
+      base, altoTronco,
+      ramas: [r0, ramas.length], hojas: [h0, hojas.length],
+      vivo: true, cazador: null, ejeSacudida: null,
+      radioTronco: 0.45,
+      copa: centro,
+      radioCopa: Math.max(1.2, Math.min(tam.x, tam.z) * 0.33),
+    });
+  }
+
+  const mallaRamas = new THREE.InstancedMesh(geoRama, matRama, ramas.length);
+  ramas.forEach((m, i) => mallaRamas.setMatrixAt(i, m));
+  mallaRamas.castShadow = true;
+  mallaRamas.receiveShadow = true;
+
+  const mallaHojas = new THREE.InstancedMesh(geoHoja, matHoja, hojas.length);
+  const color = new THREE.Color();
+  hojas.forEach((m, i) => {
+    mallaHojas.setMatrixAt(i, m);
+    color.setHSL(0.25 + rand() * 0.12, 0.6, 0.3 + rand() * 0.15);
+    mallaHojas.setColorAt(i, color);
+  });
+  mallaHojas.castShadow = true;
+  mallaRamas.frustumCulled = mallaHojas.frustumCulled = false; // los árboles se mueven al caer
+
+  bosque = new THREE.Group();
+  bosque.add(mallaRamas, mallaHojas);
+  scene.add(bosque);
+
+  mallasBosque = { ramas: mallaRamas, hojas: mallaHojas };
+  matricesRamas = ramas;
+  matricesHojas = hojas;
+  arbolesCayendo.length = 0;
+  infoBosque = { ...pn, semilla, ramas: ramas.length, hojas: hojas.length };
+}
+
+function chocaConArbol(p) {
+  for (const c of colisionadores) {
+    if (!c.vivo) continue;
+    const dx = p.x - c.base.x, dz = p.z - c.base.z;
+    if (p.y < c.altoTronco && dx * dx + dz * dz < (c.radioTronco + RADIO_NAVE) ** 2) return c;
+    if (p.distanceToSquared(c.copa) < (c.radioCopa + RADIO_NAVE) ** 2) return c;
+  }
+  return null;
+}
+
+// ---- Animación de árboles: sacudirse y caer ----
+// Matriz de pivote: T(base) · R(eje, ángulo) · T(-base), aplicada a cada instancia del árbol
+const mPivote = new THREE.Matrix4(), mAux = new THREE.Matrix4(), mAux2 = new THREE.Matrix4();
+const MATRIZ_CERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const arbolesCayendo = [];
+
+function transformarArbol(c, eje, angulo, hundir) {
+  mPivote.makeTranslation(c.base.x, c.base.y - hundir, c.base.z);
+  mPivote.multiply(mAux.makeRotationAxis(eje, angulo));
+  mPivote.multiply(mAux2.makeTranslation(-c.base.x, -c.base.y, -c.base.z));
+  for (let i = c.ramas[0]; i < c.ramas[1]; i++) mallasBosque.ramas.setMatrixAt(i, mAux.multiplyMatrices(mPivote, matricesRamas[i]));
+  for (let i = c.hojas[0]; i < c.hojas[1]; i++) mallasBosque.hojas.setMatrixAt(i, mAux.multiplyMatrices(mPivote, matricesHojas[i]));
+  mallasBosque.ramas.instanceMatrix.needsUpdate = true;
+  mallasBosque.hojas.instanceMatrix.needsUpdate = true;
+}
+
+function ocultarArbol(c) {
+  for (let i = c.ramas[0]; i < c.ramas[1]; i++) mallasBosque.ramas.setMatrixAt(i, MATRIZ_CERO);
+  for (let i = c.hojas[0]; i < c.hojas[1]; i++) mallasBosque.hojas.setMatrixAt(i, MATRIZ_CERO);
+  mallasBosque.ramas.instanceMatrix.needsUpdate = true;
+  mallasBosque.hojas.instanceMatrix.needsUpdate = true;
+}
+
+function sacudirArbol(c, fuerza, t) {
+  if (!c.ejeSacudida) c.ejeSacudida = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize();
+  transformarArbol(c, c.ejeSacudida, Math.sin(t * 35) * 0.06 * fuerza, 0);
+}
+
+function restaurarArbol(c) { if (c.vivo) transformarArbol(c, EJE_X, 0, 0); }
+
+// El árbol cae en dirección contraria a quien lo atacó
+function derribarArbol(c, desde) {
+  if (!c.vivo) return;
+  c.vivo = false;
+  c.cazador = null;
+  const dir = c.base.clone().sub(desde).setY(0);
+  if (dir.lengthSq() < 0.01) dir.set(1, 0, 0);
+  dir.normalize();
+  const eje = new THREE.Vector3().crossVectors(EJE_Y, dir).normalize();
+  arbolesCayendo.push({ c, eje, dir, t: 0, enSuelo: false });
+  chispas(c.copa, 0xff7a2a, 16, 0.3);
+  batalla.destruidos++;
+  actualizarHUD();
+  if (batalla.destruidos >= batalla.limite) finDelJuego('Los invasores destruyeron el bosque.');
+}
+
+function actualizarArbolesCayendo(dt) {
+  const CAIDA = 1.4, HUNDIR = 1.5;
+  for (let i = arbolesCayendo.length - 1; i >= 0; i--) {
+    const a = arbolesCayendo[i];
+    a.t += dt;
+    if (a.t < CAIDA) {
+      const k = a.t / CAIDA;
+      transformarArbol(a.c, a.eje, k * k * Math.PI * 0.48, 0); // acelera como si cayera por gravedad
+    } else {
+      if (!a.enSuelo) {
+        a.enSuelo = true;
+        chispas(tmpV.copy(a.c.base).addScaledVector(a.dir, a.c.altoTronco).setY(0.6), 0x9c8a62, 22, 0.35);
+        if (a.c.base.distanceTo(nave.position) < 40) temblor = Math.max(temblor, 0.25);
+      }
+      const h = (a.t - CAIDA) / HUNDIR;
+      transformarArbol(a.c, a.eje, Math.PI * 0.48, h * 5);
+      if (h >= 1) { ocultarArbol(a.c); arbolesCayendo.splice(i, 1); }
+    }
+  }
+}
+
+// ============================================================
+// 5. NAVE DEL JUGADOR (GLB o primitivas)
+// ============================================================
+const nave = new THREE.Group();
+const naveVisual = new THREE.Group();
+nave.add(naveVisual);
+scene.add(nave);
+
+function crearNaveBasica() {
+  const g = new THREE.Group();
+  const matCuerpo = new THREE.MeshStandardMaterial({ color: 0xd8dde6, metalness: 0.6, roughness: 0.3 });
+  const matAcento = new THREE.MeshStandardMaterial({ color: 0x2d8cff, emissive: 0x06204a });
+  const matMotor = new THREE.MeshStandardMaterial({ color: 0x7fffe0, emissive: 0x2de2b5, emissiveIntensity: 2 });
+  const matCabina = new THREE.MeshStandardMaterial({ color: 0x66ccff, metalness: 0.2, roughness: 0.1, transparent: true, opacity: 0.8 });
+  const cuerpo = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2.8, 12), matCuerpo);
+  cuerpo.rotation.x = -Math.PI / 2; // punta hacia -Z
+  const alas = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 0.9), matAcento);
+  alas.position.set(0, -0.1, 0.5);
+  const aleta = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.7), matAcento);
+  aleta.position.set(0, 0.4, 0.9);
+  const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.4, 12), matMotor);
+  motor.rotation.x = Math.PI / 2;
+  motor.position.z = 1.45;
+  const cabina = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), matCabina);
+  cabina.position.set(0, 0.32, -0.15);
+  cabina.scale.z = 1.6;
+  g.add(cuerpo, alas, aleta, motor, cabina);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+naveVisual.add(crearNaveBasica());
+
+new GLTFLoader().load('./models/nave.glb', (gltf) => {
+  const modelo = gltf.scene;
+  const caja = new THREE.Box3().setFromObject(modelo);
+  const tam = caja.getSize(new THREE.Vector3());
+  const escala = 3 / Math.max(tam.x, tam.y, tam.z);
+  modelo.scale.setScalar(escala);
+  modelo.position.copy(caja.getCenter(new THREE.Vector3()).multiplyScalar(-escala));
+  modelo.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  const pivote = new THREE.Group();
+  pivote.rotation.y = AJUSTE_ROTACION_GLB;
+  pivote.add(modelo);
+  naveVisual.clear();
+  naveVisual.add(pivote);
+}, undefined, () => console.info('No se encontró models/nave.glb: se usa la nave de primitivas.'));
+
+// ============================================================
+// 6. ESCUDO CON MORPHING (Semana 15)
+// ============================================================
+const geoEscudo = new THREE.IcosahedronGeometry(2.1, 3);
+{
+  const base = geoEscudo.attributes.position;
+  const objetivo = new Float32Array(base.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < base.count; i++) {
+    v.fromBufferAttribute(base, i);
+    const n = v.clone().normalize();
+    const pico = Math.pow(Math.abs(Math.sin(n.x * 5) * Math.cos(n.y * 5) * Math.sin(n.z * 5)), 0.5);
+    v.multiplyScalar(1 + pico * 0.9);
+    objetivo.set([v.x, v.y, v.z], i * 3);
+  }
+  geoEscudo.morphAttributes.position = [new THREE.Float32BufferAttribute(objetivo, 3)];
+}
+const matEscudo = new THREE.MeshStandardMaterial({
+  color: 0x66ffee, emissive: 0x22ccaa, emissiveIntensity: 0.6,
+  transparent: true, opacity: 0.12, wireframe: true, depthWrite: false,
+});
+const escudo = new THREE.Mesh(geoEscudo, matEscudo);
+nave.add(escudo);
+let tiempoMorph = 0;
+const DURACION_MORPH = 0.7;
+
+function dispararMorph(colorHex) {
+  tiempoMorph = DURACION_MORPH;
+  matEscudo.color.setHex(colorHex);
+  matEscudo.emissive.setHex(colorHex);
+}
+
+function actualizarMorph(dt) {
+  if (tiempoMorph > 0) {
+    tiempoMorph = Math.max(0, tiempoMorph - dt);
+    const s = Math.sin((1 - tiempoMorph / DURACION_MORPH) * Math.PI);
+    escudo.morphTargetInfluences[0] = s; // esfera → estrella → esfera
+    matEscudo.opacity = 0.12 + 0.5 * s;
+    luzNave.intensity = 30 * s;
+  } else {
+    escudo.morphTargetInfluences[0] = 0;
+    matEscudo.opacity = 0.08 + 0.04 * mejoras.escudo;
+    luzNave.intensity = 0;
+    matEscudo.color.setHex(0x66ffee);
+    matEscudo.emissive.setHex(0x22ccaa);
+  }
+  escudo.rotation.y += dt * 0.6;
+}
+
+// ============================================================
+// 7. SHADERS PROPIOS (Semana 12): cristales y núcleo de la nodriza
+// ============================================================
+const VERT_BRILLO = /* glsl */ `
+  uniform float uTime;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    vec3 p = position * (1.0 + 0.08 * sin(uTime * 4.0));
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    vNormal = normalize(normalMatrix * normal);
+    vView = normalize(-mv.xyz);
+    gl_Position = projectionMatrix * mv;   // P · V · M · vértice
+  }
+`;
+const FRAG_BRILLO = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uColor;
+  uniform float uGolpe;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    float fresnel = pow(1.0 - max(dot(vNormal, vView), 0.0), 2.0);
+    float pulso = 0.6 + 0.4 * sin(uTime * 3.0);
+    vec3 color = uColor * (0.35 + pulso * 0.5) + vec3(1.0) * fresnel * 1.2;
+    color = mix(color, vec3(1.0), uGolpe);  // destello al recibir daño
+    gl_FragColor = vec4(color, 1.0);
+  }
+`;
+const matCristal = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x40ffd0) }, uGolpe: { value: 0 } },
+  vertexShader: VERT_BRILLO, fragmentShader: FRAG_BRILLO,
+});
+const matNucleo = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0xff2a2a) }, uGolpe: { value: 0 } },
+  vertexShader: VERT_BRILLO, fragmentShader: FRAG_BRILLO,
+});
+
+const geoCristal = new THREE.OctahedronGeometry(0.9, 0);
+const cristales = [];
+
+function posicionLibre() {
+  const p = new THREE.Vector3();
+  for (let i = 0; i < 60; i++) {
+    p.set((Math.random() * 2 - 1) * (MUNDO - 8), 2.5 + Math.random() * 7, (Math.random() * 2 - 1) * (MUNDO - 8));
+    if (!chocaConArbol(p) && p.distanceTo(nave.position) > 12) return p;
+  }
+  return p;
+}
+function reubicarCristal(c) {
+  const p = posicionLibre();
+  c.position.copy(p);
+  c.userData.baseY = p.y;
+}
+function colocarCristales() {
+  quitarCristales();
+  for (let i = 0; i < NUM_CRISTALES; i++) {
+    const c = new THREE.Mesh(geoCristal, matCristal);
+    c.userData.fase = Math.random() * Math.PI * 2;
+    reubicarCristal(c);
+    scene.add(c);
+    cristales.push(c);
+  }
+}
+function quitarCristales() {
+  cristales.forEach((c) => scene.remove(c));
+  cristales.length = 0;
+}
+function animarCristales(t) {
+  matCristal.uniforms.uTime.value = t;
+  for (const c of cristales) {
+    c.rotation.y = t * 1.5 + c.userData.fase;
+    c.position.y = c.userData.baseY + Math.sin(t * 2 + c.userData.fase) * 0.4;
+  }
+}
+
+// ============================================================
+// 8. MONEDAS Y MEJORAS
+// ============================================================
+const MEJORAS = [
+  { id: 'propulsores', nombre: 'Propulsores', desc: '+15 % de velocidad, turbo y giro por nivel.', costos: [25, 45, 70, 100] },
+  { id: 'escudo', nombre: 'Escudo reforzado', desc: '+1 vida máxima y más tiempo de invulnerabilidad tras un golpe.', costos: [40, 75, 120] },
+  { id: 'canon', nombre: 'Cañón de plasma', desc: '+1 de daño por disparo.', costos: [30, 55, 85, 120] },
+  { id: 'refrigeracion', nombre: 'Refrigeración', desc: 'Dispara más rápido y el cañón se calienta menos.', costos: [25, 45, 70, 100] },
+  { id: 'multicanon', nombre: 'Multicañón', desc: 'Nivel 1: disparo doble. Nivel 2: disparo triple.', costos: [80, 150] },
+  { id: 'misiles', nombre: 'Misiles teledirigidos', desc: 'Tecla F: un misil persigue al enemigo más cercano a la mira y explota en área. Cada nivel recarga más rápido y pega más fuerte.', costos: [70, 110, 160] },
+];
+let mejoras = {};
+let monedas = 0;
+let monedasNivel = 0;
+
+function reiniciarMejoras() {
+  mejoras = Object.fromEntries(MEJORAS.map((m) => [m.id, 0]));
+  monedas = 0;
+}
+reiniciarMejoras();
+
+function stats() {
+  return {
+    velocidad: 16 * (1 + 0.15 * mejoras.propulsores),
+    turbo: 28 * (1 + 0.15 * mejoras.propulsores),
+    giro: 1.9 * (1 + 0.1 * mejoras.propulsores),
+    vidasMax: 3 + mejoras.escudo,
+    invulnerable: 1.5 + 0.3 * mejoras.escudo,
+    dano: 1 + mejoras.canon,
+    cadencia: 0.24 - 0.03 * mejoras.refrigeracion,
+    calor: 0.11 * (1 - 0.15 * mejoras.refrigeracion),
+    canones: 1 + mejoras.multicanon,
+    recargaMisil: [Infinity, 6, 4.5, 3][mejoras.misiles],
+    danoMisil: 6 + 3 * mejoras.misiles,
+  };
+}
+
+let temporizadorGanancia = null;
+function ganarMonedas(n) {
+  monedas += n;
+  monedasNivel += n;
+  const el = $('ganancia');
+  el.textContent = `+${n} monedas`;
+  el.classList.add('ver');
+  clearTimeout(temporizadorGanancia);
+  temporizadorGanancia = setTimeout(() => el.classList.remove('ver'), 900);
+  actualizarHUD();
+}
+
+function renderTienda() {
+  $('monedasTienda').textContent = monedas;
+  $('mejoras').innerHTML = MEJORAS.map((m) => {
+    const nivelM = mejoras[m.id], max = m.costos.length, costo = m.costos[nivelM];
+    const puntos = Array.from({ length: max }, (_, i) => `<span class="punto${i < nivelM ? ' lleno' : ''}"></span>`).join('');
+    const boton = nivelM >= max
+      ? '<button disabled>Al máximo</button>'
+      : `<button data-id="${m.id}" ${monedas < costo ? 'disabled' : ''}><span class="moneda"></span>${costo}</button>`;
+    return `<div class="mejora"><div class="nombre">${m.nombre}</div><div class="desc">${m.desc}</div><div>${puntos}</div>${boton}</div>`;
+  }).join('');
+}
+
+$('mejoras').addEventListener('click', (e) => {
+  const id = e.target.closest('button[data-id]')?.dataset.id;
+  if (!id) return;
+  const m = MEJORAS.find((x) => x.id === id);
+  const costo = m.costos[mejoras[id]];
+  if (costo === undefined || monedas < costo) return;
+  monedas -= costo;
+  mejoras[id]++;
+  renderTienda();
+  actualizarHUD();
+});
+
+// ============================================================
+// 9. EFECTOS: partículas, avisos y daño al jugador
+// ============================================================
+const tmpV = new THREE.Vector3();
+const geoChispa = new THREE.TetrahedronGeometry(1, 0);
+const matChispas = {};
+const particulas = [];
+
+function chispas(pos, color, n, tam) {
+  const mat = (matChispas[color] ??= new THREE.MeshBasicMaterial({ color }));
+  for (let i = 0; i < n; i++) {
+    const mesh = new THREE.Mesh(geoChispa, mat);
+    mesh.position.copy(pos);
+    mesh.scale.setScalar(tam);
+    const vida = 0.5 + Math.random() * 0.7;
+    scene.add(mesh);
+    particulas.push({ mesh, vel: new THREE.Vector3().randomDirection().multiplyScalar(5 + Math.random() * 12), vida, vidaMax: vida, tam });
+  }
+}
+
+function actualizarParticulas(dt) {
+  for (let i = particulas.length - 1; i >= 0; i--) {
+    const p = particulas[i];
+    p.vida -= dt;
+    if (p.vida <= 0) { scene.remove(p.mesh); particulas.splice(i, 1); continue; }
+    p.vel.y -= 12 * dt;
+    p.mesh.position.addScaledVector(p.vel, dt);
+    p.mesh.rotation.x += dt * 8;
+    p.mesh.scale.setScalar(p.tam * (p.vida / p.vidaMax));
+  }
+}
+
+let temporizadorAviso = null;
+function avisar(html, segundos = 2.5) {
+  $('aviso').innerHTML = html;
+  mostrar('aviso', true);
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(() => mostrar('aviso', false), segundos * 1000);
+}
+
+function recibirDanio(desde, motivo) {
+  vidas--;
+  nav.invulnerable = stats().invulnerable;
+  nav.vel = -nav.vel * 0.3;
+  const empuje = nave.position.clone().sub(desde).setY(0);
+  if (empuje.lengthSq() > 0.0001) nave.position.add(empuje.normalize().multiplyScalar(4));
+  temblor = 0.6;
+  dispararMorph(0xff4040);
+  $('flash').style.opacity = 0.35;
+  setTimeout(() => { $('flash').style.opacity = 0; }, 150);
+  actualizarHUD();
+  if (vidas <= 0) finDelJuego(motivo);
+}
+
+// ============================================================
+// 10. INVASORES: buscan árboles, los cortan con láser y te atacan
+// ============================================================
+const batalla = { destruidos: 0, limite: 1 };
+const enemigos = [];
+const orbes = [];
+const destinoE = new THREE.Vector3();
+const puntoTronco = new THREE.Vector3();
+
+const geoOrbe = new THREE.SphereGeometry(0.45, 12, 8);
+const matOrbe = new THREE.MeshBasicMaterial({ color: 0xff7a2a });
+const geoRayo = new THREE.CylinderGeometry(0.12, 0.12, 1, 6);
+const matRayo = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.8 });
+
+function crearNaveEnemiga() {
+  const g = new THREE.Group();
+  const casco = new THREE.MeshStandardMaterial({ color: 0x2b2f3a, metalness: 0.7, roughness: 0.35, emissive: 0x000000 });
+  const rojo = new THREE.MeshStandardMaterial({ color: 0xff3030, emissive: 0xff2020, emissiveIntensity: 1.5 });
+  const cuerpo = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), casco);
+  cuerpo.scale.set(1.1, 0.5, 1.6);
+  const alaI = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.7), casco);
+  alaI.position.set(-1.3, 0, -0.2);
+  alaI.rotation.z = 0.35;
+  const alaD = alaI.clone();
+  alaD.position.x = 1.3;
+  alaD.rotation.z = -0.35;
+  const ojo = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), rojo);
+  ojo.position.set(0, 0.2, 0.95); // frente en +Z: Object3D.lookAt() apunta +Z
+  g.add(cuerpo, alaI, alaD, ojo);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData.casco = casco;
+  return g;
+}
+
+function crearEnemigo(pos) {
+  const malla = crearNaveEnemiga();
+  malla.position.copy(pos);
+  const rayo = new THREE.Mesh(geoRayo, matRayo);
+  rayo.visible = false;
+  scene.add(malla, rayo);
+  enemigos.push({
+    malla, rayo,
+    vida: 3 + nivel,
+    estado: 'buscar',     // buscar (cortar árboles) | atacar (perseguir al jugador)
+    arbol: null, cortando: 0,
+    cadencia: 1 + Math.random() * 1.5,
+    golpe: 0,
+    orbita: Math.random() * Math.PI * 2,
+    zigzag: Math.random() * 6,
+  });
+}
+
+function liberarArbol(e) {
+  if (e.arbol) { e.arbol.cazador = null; restaurarArbol(e.arbol); }
+  e.arbol = null;
+  e.cortando = 0;
+  e.rayo.visible = false;
+}
+
+function elegirArbol(e, desde) {
+  let mejor = null, dMin = Infinity;
+  for (const c of colisionadores) {
+    if (!c.vivo || c.cazador) continue;
+    const d = c.copa.distanceToSquared(desde);
+    if (d < dMin) { dMin = d; mejor = c; }
+  }
+  if (mejor) { mejor.cazador = e; e.arbol = mejor; }
+}
+
+function colocarRayo(rayo, desde, hasta) {
+  const dir = tmpV.copy(hasta).sub(desde);
+  const largo = dir.length();
+  rayo.position.copy(desde).addScaledVector(dir, 0.5);
+  rayo.quaternion.setFromUnitVectors(EJE_Y, dir.normalize());
+  const grosor = 0.7 + Math.random() * 0.6;
+  rayo.scale.set(grosor, largo, grosor);
+  rayo.visible = true;
+}
+
+function dispararOrbe(desde, hacia, velocidad, angulo = 0) {
+  const dir = hacia.clone().sub(desde).normalize();
+  if (angulo) dir.applyAxisAngle(EJE_Y, angulo);
+  const mesh = new THREE.Mesh(geoOrbe, matOrbe);
+  mesh.position.copy(desde).addScaledVector(dir, 1.5);
+  scene.add(mesh);
+  orbes.push({ mesh, vel: dir.multiplyScalar(velocidad), vida: 4 });
+}
+
+function iniciarBatalla() {
+  fase = 'batalla';
+  quitarCristales();
+  batalla.destruidos = 0;
+  // Pierdes si cae la mitad del bosque (entre la oleada y la nodriza)
+  batalla.limite = Math.max(4, Math.ceil(colisionadores.filter((c) => c.vivo).length * 0.5));
+  const n = Math.min(3 + nivel * 2, 13);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    crearEnemigo(new THREE.Vector3(Math.cos(a) * (MUNDO + 15), 14 + Math.random() * 4, Math.sin(a) * (MUNDO + 15)));
+  }
+  $('radarTexto').textContent = 'Invasor más cercano:';
+  mostrar('hudBosque', true);
+  mostrar('hudEnemigos', true);
+  actualizarHUD();
+  temblor = 0.5;
+  avisar('¡INVASORES!<small>Vienen a derribar el bosque. Apunta con el mouse y dispara.</small>', 3.5);
+}
+
+function actualizarEnemigos(dt, t) {
+  const velocidad = 9 + nivel;
+  const tiempoCorte = Math.max(1.8, 3.8 - nivel * 0.3);
+
+  for (const e of enemigos) {
+    const pos = e.malla.position;
+    const distJugador = pos.distanceTo(nave.position);
+
+    if (distJugador < 24) {
+      if (e.estado !== 'atacar') liberarArbol(e);
+      e.estado = 'atacar';
+    } else if (e.estado === 'atacar' && distJugador > 38) {
+      e.estado = 'buscar';
+    }
+
+    let mirarA;
+    if (e.estado === 'atacar') {
+      // Orbita alrededor del jugador con zigzag para que sea difícil apuntarle
+      e.orbita += dt * 0.9;
+      e.zigzag += dt * 2.2;
+      destinoE.set(
+        nave.position.x + Math.cos(e.orbita) * 13,
+        THREE.MathUtils.clamp(nave.position.y + 3 + Math.sin(e.zigzag) * 3, 3, ALTURA_MAX + 2),
+        nave.position.z + Math.sin(e.orbita) * 13
+      );
+      mirarA = nave.position;
+      e.cadencia -= dt;
+      if (e.cadencia <= 0) {
+        e.cadencia = Math.max(0.9, 2.2 - nivel * 0.15) + Math.random() * 0.8;
+        dispararOrbe(pos, nave.position, 18 + nivel * 2);
+      }
+    } else {
+      if (!e.arbol || !e.arbol.vivo) { liberarArbol(e); elegirArbol(e, pos); }
+      if (!e.arbol) {
+        destinoE.copy(nave.position);
+        mirarA = nave.position;
+      } else {
+        destinoE.copy(e.arbol.copa);
+        destinoE.y += 3.5;
+        mirarA = e.arbol.copa;
+        if (pos.distanceTo(destinoE) < 2.5) {
+          // Atacando el árbol: láser + el árbol tiembla cada vez más
+          e.cortando += dt;
+          puntoTronco.copy(e.arbol.base);
+          puntoTronco.y = e.arbol.altoTronco * 0.5;
+          colocarRayo(e.rayo, pos, puntoTronco);
+          sacudirArbol(e.arbol, e.cortando / tiempoCorte, t);
+          if (Math.random() < dt * 6) chispas(puntoTronco, 0xff5a2a, 1, 0.15);
+          if (e.cortando >= tiempoCorte) {
+            const arbol = e.arbol;
+            e.arbol = null;
+            e.cortando = 0;
+            e.rayo.visible = false;
+            derribarArbol(arbol, pos);
+            if (estado !== 'jugando') return;
+          }
+        } else {
+          e.cortando = 0;
+          e.rayo.visible = false;
+        }
+      }
+    }
+
+    tmpV.copy(destinoE).sub(pos);
+    const d = tmpV.length();
+    if (d > 0.05) pos.addScaledVector(tmpV, Math.min(velocidad * dt, d) / d);
+    e.malla.lookAt(mirarA);
+
+    e.golpe = Math.max(0, e.golpe - dt * 4);
+    e.malla.userData.casco.emissive.setScalar(e.golpe);
+
+    if (nav.invulnerable <= 0 && distJugador < RADIO_NAVE + 1.4) {
+      recibirDanio(pos, 'Chocaste contra una nave invasora.');
+      if (estado !== 'jugando') return;
+    }
+  }
+}
+
+function danarEnemigo(e, cantidad) {
+  e.vida -= cantidad;
+  e.golpe = 1;
+  if (e.vida <= 0) enemigoDerribado(e);
+}
+
+function enemigoDerribado(e) {
+  const j = enemigos.indexOf(e);
+  if (j < 0) return;
+  chispas(e.malla.position, 0xff7a2a, 30, 0.35);
+  chispas(e.malla.position, 0x2b2f3a, 15, 0.3);
+  liberarArbol(e);
+  scene.remove(e.malla, e.rayo);
+  enemigos.splice(j, 1);
+  total += 5;
+  temblor = Math.max(temblor, 0.3);
+  ganarMonedas(10 + nivel * 2);
+  if (enemigos.length === 0 && fase === 'batalla') {
+    fase = 'transicion';
+    avisar('¡OLEADA ELIMINADA!<small>Algo grande se acerca...</small>', 2.5);
+    const n = nivel;
+    setTimeout(() => { if (estado === 'jugando' && fase === 'transicion' && nivel === n) iniciarJefe(); }, 2500);
+  }
+}
+
+// ============================================================
+// 11. JEFE: LA NAVE NODRIZA (mucha vida, corta árboles y llama refuerzos)
+// ============================================================
+const jefe = { malla: null, rayo: null, vida: 0, vidaMax: 0, cadencia: 0, refuerzos: 0, arbol: null, cortando: 0, golpe: 0 };
+const RADIO_JEFE = 5.5;
+const origenRayoJefe = new THREE.Vector3();
+
+function crearNodriza() {
+  const g = new THREE.Group();
+  const casco = new THREE.MeshStandardMaterial({ color: 0x23262f, metalness: 0.8, roughness: 0.3, emissive: 0x000000 });
+  const luces = new THREE.MeshStandardMaterial({ color: 0xff3030, emissive: 0xff2020, emissiveIntensity: 2 });
+  const disco = new THREE.Mesh(new THREE.CylinderGeometry(5, 6.5, 1.6, 28), casco);
+  const fondo = new THREE.Mesh(new THREE.ConeGeometry(4, 2.6, 28), casco);
+  fondo.rotation.x = Math.PI;
+  fondo.position.y = -2.1;
+  const cupula = new THREE.Mesh(new THREE.SphereGeometry(2.7, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), matNucleo);
+  cupula.position.y = 0.8;
+  const anillo = new THREE.Group();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const luz = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), luces);
+    luz.position.set(Math.cos(a) * 6.3, 0, Math.sin(a) * 6.3);
+    anillo.add(luz);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const canon = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 2.4, 10), casco);
+    canon.position.set(Math.cos(a) * 4.2, -1, Math.sin(a) * 4.2);
+    canon.rotation.z = Math.PI / 2;
+    canon.rotation.y = -a;
+    g.add(canon);
+  }
+  g.add(disco, fondo, cupula, anillo);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData = { casco, anillo };
+  return g;
+}
+
+function iniciarJefe() {
+  fase = 'jefe';
+  jefe.vidaMax = 120 + 80 * nivel; // mucha vida: necesitarás mejoras
+  jefe.vida = jefe.vidaMax;
+  jefe.cadencia = 3;
+  jefe.refuerzos = 12;
+  jefe.arbol = null;
+  jefe.cortando = 0;
+  jefe.malla = crearNodriza();
+  const a = Math.random() * Math.PI * 2;
+  jefe.malla.position.set(Math.cos(a) * (MUNDO - 10), 18, Math.sin(a) * (MUNDO - 10));
+  jefe.malla.scale.setScalar(0.01);
+  jefe.rayo = new THREE.Mesh(geoRayo, matRayo);
+  jefe.rayo.visible = false;
+  scene.add(jefe.malla, jefe.rayo);
+  $('radarTexto').textContent = 'Nave nodriza:';
+  mostrar('barraJefe', true);
+  actualizarBarraJefe();
+  temblor = 1;
+  avisar('¡NAVE NODRIZA!<small>Tiene mucho blindaje. Apunta bien y usa tus misiles.</small>', 3.5);
+}
+
+function liberarArbolJefe() {
+  if (jefe.arbol) { jefe.arbol.cazador = null; restaurarArbol(jefe.arbol); }
+  jefe.arbol = null;
+  jefe.cortando = 0;
+  if (jefe.rayo) jefe.rayo.visible = false;
+}
+
+function actualizarJefe(dt, t) {
+  const m = jefe.malla;
+  const furia = jefe.vida < jefe.vidaMax / 2;
+  m.scale.setScalar(THREE.MathUtils.damp(m.scale.x, 1, 2, dt));
+  m.rotation.y += dt * (furia ? 0.8 : 0.3);
+  m.userData.anillo.rotation.y -= dt * (furia ? 3 : 1.2);
+  matNucleo.uniforms.uTime.value = t;
+  jefe.golpe = Math.max(0, jefe.golpe - dt * 5);
+  matNucleo.uniforms.uGolpe.value = jefe.golpe;
+
+  // Se mueve hacia un árbol y lo derriba con un láser grande
+  if (!jefe.arbol || !jefe.arbol.vivo) { liberarArbolJefe(); elegirArbol(jefe, m.position); }
+  if (jefe.arbol) {
+    destinoE.copy(jefe.arbol.copa);
+    destinoE.y = THREE.MathUtils.clamp(destinoE.y + 9, 14, ALTURA_MAX + 3);
+  } else {
+    destinoE.copy(nave.position).setY(16);
+  }
+  tmpV.copy(destinoE).sub(m.position);
+  const d = tmpV.length();
+  const vel = 4 + nivel * 0.5 + (furia ? 3 : 0);
+  if (d > 0.05) m.position.addScaledVector(tmpV, Math.min(vel * dt, d) / d);
+  m.position.y += Math.sin(t * 1.5) * 0.02;
+
+  if (jefe.arbol && d < 3) {
+    jefe.cortando += dt;
+    const tiempoCorte = Math.max(2.2, 4.5 - nivel * 0.3);
+    puntoTronco.copy(jefe.arbol.base);
+    puntoTronco.y = jefe.arbol.altoTronco * 0.4;
+    origenRayoJefe.copy(m.position).y -= 3;
+    colocarRayo(jefe.rayo, origenRayoJefe, puntoTronco);
+    jefe.rayo.scale.x *= 2.5;
+    jefe.rayo.scale.z *= 2.5;
+    sacudirArbol(jefe.arbol, jefe.cortando / tiempoCorte, t);
+    if (jefe.cortando >= tiempoCorte) {
+      const arbol = jefe.arbol;
+      jefe.arbol = null;
+      jefe.cortando = 0;
+      jefe.rayo.visible = false;
+      derribarArbol(arbol, m.position);
+      if (estado !== 'jugando') return;
+    }
+  } else if (jefe.rayo) {
+    jefe.rayo.visible = false;
+  }
+
+  // Ráfagas en abanico contra el jugador
+  jefe.cadencia -= dt;
+  if (jefe.cadencia <= 0) {
+    jefe.cadencia = Math.max(0.7, (furia ? 1.1 : 1.7) - nivel * 0.08);
+    const n = furia ? 5 : 3;
+    const origen = tmpV.copy(m.position).setY(m.position.y - 1.5).clone();
+    for (let i = 0; i < n; i++) dispararOrbe(origen, nave.position, 20 + nivel * 2, (i - (n - 1) / 2) * 0.16);
+  }
+
+  // En modo furia llama refuerzos
+  if (furia) {
+    jefe.refuerzos -= dt;
+    if (jefe.refuerzos <= 0 && enemigos.length < 4) {
+      jefe.refuerzos = 14;
+      for (let i = 0; i < 2; i++) crearEnemigo(m.position.clone().add(new THREE.Vector3((i ? 1 : -1) * 7, -2, 0)));
+      avisar('¡REFUERZOS!', 1.5);
+    }
+  }
+
+  if (nav.invulnerable <= 0 && m.position.distanceTo(nave.position) < RADIO_JEFE + RADIO_NAVE) {
+    recibirDanio(m.position, 'Chocaste contra la nave nodriza.');
+  }
+}
+
+function actualizarBarraJefe() {
+  $('vidaJefe').style.width = `${Math.max(0, (jefe.vida / jefe.vidaMax) * 100)}%`;
+}
+
+function danarJefe(cantidad) {
+  if (fase !== 'jefe') return;
+  jefe.vida -= cantidad;
+  jefe.golpe = 1;
+  actualizarBarraJefe();
+  if (jefe.vida <= 0) jefeDerrotado();
+}
+
+function jefeDerrotado() {
+  fase = 'victoria';
+  const p = jefe.malla.position.clone();
+  chispas(p, 0xff7a2a, 70, 0.6);
+  chispas(p, 0xffffff, 30, 0.45);
+  chispas(p, 0x23262f, 30, 0.5);
+  liberarArbolJefe();
+  scene.remove(jefe.malla, jefe.rayo);
+  jefe.malla = null;
+  mostrar('barraJefe', false);
+  orbes.forEach((o) => scene.remove(o.mesh));
+  orbes.length = 0;
+  enemigos.forEach((e) => { liberarArbol(e); chispas(e.malla.position, 0xff7a2a, 15, 0.3); scene.remove(e.malla, e.rayo); });
+  enemigos.length = 0;
+  temblor = 1.4;
+  total += 50;
+  ganarMonedas(100 + 50 * nivel);
+  avisar('¡NODRIZA DERRIBADA!<small>El bosque está a salvo</small>', 2.5);
+  const n = nivel;
+  setTimeout(() => { if (estado === 'jugando' && fase === 'victoria' && nivel === n) nivelCompletado(); }, 2600);
+}
+
+// ============================================================
+// 12. ARMAS DEL JUGADOR: puntería con mouse, calor y misiles
+// ============================================================
+const balas = [];
+const misiles = [];
+const geoBala = new THREE.CylinderGeometry(0.1, 0.1, 1.4, 6);
+const matBala = new THREE.MeshBasicMaterial({ color: 0x7fffe0 });
+const geoMisil = new THREE.ConeGeometry(0.25, 1.1, 8);
+const matMisil = new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xff8800, emissiveIntensity: 1.5 });
+const arma = { enfriamiento: 0, calor: 0, bloqueado: false, recargaMisil: 0 };
+
+const mouseNDC = new THREE.Vector2(0, 0);
+const raycaster = new THREE.Raycaster();
+const frente = new THREE.Vector3();
+const derecha = new THREE.Vector3();
+
+// El punto al que apunta la mira: un rayo desde la cámara a través del mouse
+function puntoApuntado() {
+  raycaster.setFromCamera(mouseNDC, camera);
+  return raycaster.ray.at(90, new THREE.Vector3());
+}
+
+function disparar() {
+  const s = stats();
+  if (arma.bloqueado || arma.enfriamiento > 0) return;
+  arma.enfriamiento = s.cadencia;
+  arma.calor += s.calor;
+  if (arma.calor >= 1) {
+    arma.calor = 1;
+    arma.bloqueado = true; // sobrecalentado: hay que esperar
+  }
+  const objetivo = puntoApuntado();
+  frente.set(0, 0, -1).applyAxisAngle(EJE_Y, nav.yaw);
+  derecha.set(1, 0, 0).applyAxisAngle(EJE_Y, nav.yaw);
+  for (let i = 0; i < s.canones; i++) {
+    const lado = s.canones === 1 ? 0 : (i - (s.canones - 1) / 2) * 1.2;
+    const origen = nave.position.clone().addScaledVector(frente, 1.8).addScaledVector(derecha, lado);
+    const dir = objetivo.clone().sub(origen).normalize();
+    // Dispersión: las balas no van exactamente a la mira
+    dir.x += (Math.random() - 0.5) * 0.04;
+    dir.y += (Math.random() - 0.5) * 0.04;
+    dir.z += (Math.random() - 0.5) * 0.04;
+    dir.normalize();
+    const mesh = new THREE.Mesh(geoBala, matBala);
+    mesh.position.copy(origen);
+    mesh.quaternion.setFromUnitVectors(EJE_Y, dir);
+    scene.add(mesh);
+    balas.push({ mesh, vel: dir.multiplyScalar(70), vida: 1.4, dano: s.dano });
+  }
+}
+
+// Objetivos posibles para los misiles: invasores y la nodriza
+function objetivosVivos() {
+  const lista = enemigos.map((e) => ({ tipo: 'enemigo', ref: e, pos: e.malla.position }));
+  if (fase === 'jefe' && jefe.malla) lista.push({ tipo: 'jefe', ref: jefe, pos: jefe.malla.position });
+  return lista;
+}
+
+function lanzarMisil() {
+  if (estado !== 'jugando') return;
+  if (mejoras.misiles === 0) { avisar('<small>Compra misiles en la tienda</small>', 1.2); return; }
+  if (arma.recargaMisil > 0) return;
+  const lista = objetivosVivos();
+  if (!lista.length) return;
+  // Elige el objetivo más cercano a la mira
+  raycaster.setFromCamera(mouseNDC, camera);
+  let mejor = null, mejorAng = Infinity;
+  for (const o of lista) {
+    const ang = raycaster.ray.direction.angleTo(tmpV.copy(o.pos).sub(camera.position));
+    if (ang < mejorAng) { mejorAng = ang; mejor = o; }
+  }
+  arma.recargaMisil = stats().recargaMisil;
+  frente.set(0, 0, -1).applyAxisAngle(EJE_Y, nav.yaw);
+  const mesh = new THREE.Mesh(geoMisil, matMisil);
+  mesh.position.copy(nave.position).addScaledVector(frente, 1.5).y -= 0.4;
+  scene.add(mesh);
+  misiles.push({ mesh, vel: frente.clone().multiplyScalar(25).setY(4), objetivo: mejor, vida: 5 });
+}
+
+function explotarMisil(pos) {
+  const s = stats();
+  chispas(pos, 0xffd34d, 25, 0.35);
+  chispas(pos, 0xff7a2a, 20, 0.3);
+  for (const e of [...enemigos]) {
+    if (e.malla.position.distanceTo(pos) < 6) danarEnemigo(e, s.danoMisil);
+  }
+  if (fase === 'jefe' && jefe.malla && jefe.malla.position.distanceTo(pos) < RADIO_JEFE + 3) danarJefe(s.danoMisil * 2);
+}
+
+function actualizarArma(dt) {
+  arma.enfriamiento -= dt;
+  arma.recargaMisil = Math.max(0, arma.recargaMisil - dt);
+  if (arma.bloqueado) {
+    arma.calor -= dt * 0.45;
+    if (arma.calor <= 0) { arma.calor = 0; arma.bloqueado = false; }
+  } else {
+    arma.calor = Math.max(0, arma.calor - dt * 0.35);
+  }
+  $('calorRelleno').style.width = `${arma.calor * 100}%`;
+  $('arma').classList.toggle('bloqueado', arma.bloqueado);
+  $('mira').classList.toggle('caliente', arma.bloqueado);
+  $('misil').textContent = mejoras.misiles === 0
+    ? 'Misiles: no comprados'
+    : arma.recargaMisil > 0 ? `Misil [F]: recargando ${arma.recargaMisil.toFixed(1)} s` : 'Misil [F]: ¡listo!';
+}
+
+const deseado = new THREE.Vector3();
+function actualizarProyectiles(dt) {
+  // Balas del jugador
+  for (let i = balas.length - 1; i >= 0; i--) {
+    const b = balas[i];
+    b.mesh.position.addScaledVector(b.vel, dt);
+    b.vida -= dt;
+    let fin = b.vida <= 0 || b.mesh.position.y < 0;
+    if (!fin) {
+      for (const e of enemigos) {
+        if (b.mesh.position.distanceTo(e.malla.position) < 1.5) {
+          fin = true;
+          chispas(b.mesh.position, 0x7fffe0, 4, 0.15);
+          danarEnemigo(e, b.dano);
+          break;
+        }
+      }
+    }
+    if (!fin && fase === 'jefe' && jefe.malla && b.mesh.position.distanceTo(jefe.malla.position) < RADIO_JEFE) {
+      fin = true;
+      chispas(b.mesh.position, 0xffb347, 4, 0.18);
+      danarJefe(b.dano);
+    }
+    if (fin) { scene.remove(b.mesh); balas.splice(i, 1); }
+  }
+
+  // Misiles teledirigidos
+  for (let i = misiles.length - 1; i >= 0; i--) {
+    const m = misiles[i];
+    m.vida -= dt;
+    const o = m.objetivo;
+    const vivo = o && (o.tipo === 'jefe' ? fase === 'jefe' && jefe.malla : enemigos.includes(o.ref));
+    if (vivo) {
+      deseado.copy(o.pos).sub(m.mesh.position).normalize().multiplyScalar(38);
+      m.vel.lerp(deseado, 1 - Math.exp(-3 * dt)); // gira poco a poco hacia el objetivo
+    }
+    m.mesh.position.addScaledVector(m.vel, dt);
+    m.mesh.quaternion.setFromUnitVectors(EJE_Y, tmpV.copy(m.vel).normalize());
+    if (Math.random() < 0.5) chispas(m.mesh.position, 0xffaa33, 1, 0.12);
+    const radio = o && o.tipo === 'jefe' ? RADIO_JEFE : 1.8;
+    const impacto = vivo && m.mesh.position.distanceTo(o.pos) < radio;
+    if (impacto || m.vida <= 0 || m.mesh.position.y < 0) {
+      explotarMisil(m.mesh.position);
+      scene.remove(m.mesh);
+      misiles.splice(i, 1);
+    }
+  }
+
+  // Orbes enemigos
+  for (let i = orbes.length - 1; i >= 0; i--) {
+    const o = orbes[i];
+    o.mesh.position.addScaledVector(o.vel, dt);
+    o.vida -= dt;
+    o.mesh.scale.setScalar(1 + 0.2 * Math.sin(o.vida * 20));
+    let fin = o.vida <= 0 || o.mesh.position.y < 0;
+    if (!fin && nav.invulnerable <= 0 && o.mesh.position.distanceTo(nave.position) < RADIO_NAVE + 0.5) {
+      fin = true;
+      chispas(o.mesh.position, 0xff7a2a, 8, 0.2);
+      recibirDanio(o.mesh.position, 'Te derribaron los invasores.');
+    }
+    if (fin) { scene.remove(o.mesh); orbes.splice(i, 1); }
+    if (estado !== 'jugando') return;
+  }
+}
+
+// ============================================================
+// 13. ENTRADA: teclado y mouse
+// ============================================================
+const teclas = {};
+addEventListener('keydown', (e) => {
+  teclas[e.code] = true;
+  if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'KeyR') alternarWireframe();
+  if (e.code === 'KeyP') alternarPixelado();
+  if (e.code === 'KeyF') lanzarMisil();
+  if (e.code === 'Enter') {
+    if (estado === 'menu' || estado === 'gameOver') empezarJuego();
+    else if (estado === 'tienda') iniciarNivel(nivel + 1);
+  }
+});
+addEventListener('keyup', (e) => { teclas[e.code] = false; });
+renderer.domElement.addEventListener('mousedown', (e) => { if (e.button === 0) teclas.Raton = true; });
+addEventListener('mouseup', () => { teclas.Raton = false; });
+addEventListener('mousemove', (e) => {
+  mouseNDC.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  const mira = $('mira');
+  mira.style.left = `${e.clientX}px`;
+  mira.style.top = `${e.clientY}px`;
+});
+addEventListener('blur', () => { for (const c in teclas) teclas[c] = false; });
+const k = (...codigos) => (codigos.some((c) => teclas[c]) ? 1 : 0);
+
+// ============================================================
+// 14. MODOS DE RASTERIZACIÓN (Semana 14)
+// ============================================================
+let modoWire = false;
+let modoPixel = false;
+
+function alternarWireframe() {
+  modoWire = !modoWire;
+  aplicarWireframe();
+  actualizarInfo();
+}
+function aplicarWireframe() {
+  scene.traverse((o) => {
+    if (o.material && o !== escudo && 'wireframe' in o.material) o.material.wireframe = modoWire;
+  });
+}
+function alternarPixelado() {
+  modoPixel = !modoPixel;
+  renderer.setPixelRatio(modoPixel ? 0.2 : Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.domElement.style.imageRendering = modoPixel ? 'pixelated' : 'auto';
+  actualizarInfo();
+}
+
+// ============================================================
+// 15. ESTADO DEL JUEGO
+// ============================================================
+let estado = 'menu';      // menu | jugando | tienda | gameOver
+let fase = 'cristales';   // cristales | batalla | transicion | jefe | victoria
+let nivel = 1, puntos = 0, total = 0, vidas = 3, tiempo = TIEMPO_NIVEL;
+const nav = { yaw: 0, vel: 0, invulnerable: 0 };
+
+function leerRecord() {
+  try { return Number(localStorage.getItem('bosqueEstelarRecord')) || 0; } catch { return 0; }
+}
+function guardarRecord(v) {
+  try { localStorage.setItem('bosqueEstelarRecord', String(v)); } catch { /* sin almacenamiento */ }
+}
+$('record').textContent = leerRecord() ? `Récord: ${leerRecord()} puntos` : '';
+
+function reiniciarNave() {
+  nave.position.set(0, 5, 0);
+  nav.yaw = 0; nav.vel = 0; nav.invulnerable = 1;
+  naveVisual.rotation.set(0, 0, 0);
+}
+
+function limpiarCombate() {
+  enemigos.forEach((e) => scene.remove(e.malla, e.rayo));
+  enemigos.length = 0;
+  for (const arr of [balas, orbes, misiles, particulas]) {
+    arr.forEach((o) => scene.remove(o.mesh));
+    arr.length = 0;
+  }
+  if (jefe.malla) scene.remove(jefe.malla, jefe.rayo);
+  jefe.malla = null;
+  arma.calor = 0; arma.bloqueado = false; arma.recargaMisil = 0;
+  ['hudBosque', 'hudEnemigos', 'barraJefe', 'aviso'].forEach((id) => mostrar(id, false));
+}
+
+function empezarJuego() {
+  total = 0;
+  reiniciarMejoras();
+  iniciarNivel(1);
+}
+
+function iniciarNivel(n) {
+  nivel = n;
+  puntos = 0;
+  monedasNivel = 0;
+  tiempo = TIEMPO_NIVEL;
+  vidas = stats().vidasMax;
+  limpiarCombate();
+  reiniciarNave();
+  construirBosque(nivel, Math.floor(Math.random() * 1e9));
+  fase = 'cristales';
+  colocarCristales();
+  if (modoWire) aplicarWireframe();
+  estado = 'jugando';
+  document.body.classList.add('jugando');
+  $('radarTexto').textContent = 'Cristal más cercano:';
+  ['menu', 'tienda', 'gameOver'].forEach((id) => mostrar(id, false));
+  ['hud', 'radar', 'info', 'arma', 'mira'].forEach((id) => mostrar(id, true));
+  actualizarHUD();
+  actualizarInfo();
+}
+
+function nivelCompletado() {
+  estado = 'tienda';
+  document.body.classList.remove('jugando');
+  teclas.Raton = false;
+  const vivos = colisionadores.filter((c) => c.vivo).length;
+  const sig = parametrosNivel(nivel + 1);
+  $('textoNivel').innerHTML =
+    `Salvaste <b>${vivos}</b> de ${colisionadores.length} árboles y ganaste <b>${monedasNivel}</b> monedas en este nivel.<br>` +
+    `Siguiente bosque: ${sig.arboles} árboles, ángulo ${sig.anguloGrados}°, ${Math.min(3 + (nivel + 1) * 2, 13)} invasores y una nodriza más resistente.`;
+  renderTienda();
+  mostrar('mira', false);
+  mostrar('tienda', true);
+}
+
+function finDelJuego(motivo) {
+  if (estado !== 'jugando') return;
+  estado = 'gameOver';
+  document.body.classList.remove('jugando');
+  teclas.Raton = false;
+  const record = Math.max(leerRecord(), total);
+  guardarRecord(record);
+  $('textoFin').innerHTML = `${motivo}<br>Llegaste al nivel <b>${nivel}</b> con <b>${total}</b> puntos.<br>Récord: ${record}`;
+  $('record').textContent = `Récord: ${record} puntos`;
+  mostrar('mira', false);
+  mostrar('gameOver', true);
+}
+
+function actualizarHUD() {
+  $('nivel').textContent = nivel;
+  $('puntos').textContent = puntos;
+  $('meta').textContent = parametrosNivel(nivel).meta;
+  $('tiempo').textContent = fase === 'cristales' ? Math.ceil(tiempo) : '—';
+  $('vidas').textContent = '❤'.repeat(Math.max(vidas, 0)) || '—';
+  $('monedas').textContent = monedas;
+  $('total').textContent = total;
+  if (fase !== 'cristales') {
+    $('bosquePct').textContent = `${Math.max(0, Math.round(100 * (1 - batalla.destruidos / batalla.limite)))}%`;
+    $('enemigosN').textContent = enemigos.length;
+  }
+}
+
+function actualizarInfo() {
+  const i = infoBosque;
+  const raster = modoWire ? 'wireframe' : modoPixel ? 'pixelado' : 'normal';
+  $('info').textContent =
+    `L-System: ${AXIOMA} → ${REGLAS.F} · iteraciones ${i.iteraciones} · ángulo ${i.anguloGrados}° · ` +
+    `${i.arboles} árboles (${i.ramas} ramas) · semilla ${i.semilla} · raster: ${raster}`;
+}
+
+$('btnJugar').onclick = empezarJuego;
+$('btnSiguiente').onclick = () => iniciarNivel(nivel + 1);
+$('btnReintentar').onclick = empezarJuego;
+
+// ============================================================
+// 16. ACTUALIZACIÓN POR FRAME
+// ============================================================
+function actualizarNave(dt) {
+  const s = stats();
+  const giro = k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight');
+  const avance = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
+  const vertical = k('KeyE') - k('KeyQ');
+  const turbo = k('ShiftLeft', 'ShiftRight');
+
+  nav.yaw += giro * s.giro * dt;
+  nav.vel = THREE.MathUtils.damp(nav.vel, avance * (turbo ? s.turbo : s.velocidad), 3, dt);
+
+  // Matriz MODEL de la nave: rotación en Y + traslación
+  nave.rotation.y = nav.yaw;
+  frente.set(0, 0, -1).applyAxisAngle(EJE_Y, nav.yaw);
+  nave.position.addScaledVector(frente, nav.vel * dt);
+  nave.position.y += vertical * 9 * dt;
+  nave.position.x = THREE.MathUtils.clamp(nave.position.x, -MUNDO, MUNDO);
+  nave.position.z = THREE.MathUtils.clamp(nave.position.z, -MUNDO, MUNDO);
+  nave.position.y = THREE.MathUtils.clamp(nave.position.y, ALTURA_MIN, ALTURA_MAX);
+
+  naveVisual.rotation.z = THREE.MathUtils.damp(naveVisual.rotation.z, giro * 0.5, 6, dt);
+  naveVisual.rotation.x = THREE.MathUtils.damp(naveVisual.rotation.x, vertical * 0.3, 6, dt);
+
+  if (nav.invulnerable > 0) {
+    nav.invulnerable -= dt;
+    naveVisual.visible = Math.floor(nav.invulnerable * 12) % 2 === 0;
+  } else {
+    naveVisual.visible = true;
+  }
+  luzNave.position.copy(nave.position);
+}
+
+// Matriz VIEW: cámara que sigue a la nave
+const offsetCamara = new THREE.Vector3(0, 4.5, 11);
+const camDeseada = new THREE.Vector3();
+const camMira = new THREE.Vector3();
+let temblor = 0;
+
+function actualizarCamara(dt) {
+  camDeseada.copy(offsetCamara).applyAxisAngle(EJE_Y, nav.yaw).add(nave.position);
+  camera.position.lerp(camDeseada, 1 - Math.exp(-5 * dt));
+  camera.position.y = Math.max(camera.position.y, 1);
+  if (temblor > 0) {
+    temblor = Math.max(0, temblor - dt);
+    camera.position.x += (Math.random() - 0.5) * temblor;
+    camera.position.y += (Math.random() - 0.5) * temblor;
+  }
+  camMira.copy(nave.position).y += 1;
+  camera.lookAt(camMira);
+}
+
+function revisarColisiones() {
+  if (nav.invulnerable <= 0) {
+    const arbol = chocaConArbol(nave.position);
+    if (arbol) {
+      recibirDanio(arbol.base, '¡Tu nave se estrelló contra un árbol!');
+      if (estado !== 'jugando') return;
+    }
+  }
+  if (fase !== 'cristales') return;
+  for (const c of cristales) {
+    if (c.position.distanceTo(nave.position) < 2.4) {
+      puntos++;
+      total++;
+      dispararMorph(0x66ffee);
+      reubicarCristal(c);
+      ganarMonedas(2);
+      if (puntos >= parametrosNivel(nivel).meta) return iniciarBatalla();
+    }
+  }
+}
+
+function actualizarRadar() {
+  let lista;
+  if (fase === 'cristales') lista = cristales;
+  else if (fase === 'jefe' && jefe.malla) lista = [jefe.malla];
+  else lista = enemigos.map((e) => e.malla);
+  let cercano = null, dMin = Infinity;
+  for (const c of lista) {
+    const d = c.position.distanceTo(nave.position);
+    if (d < dMin) { dMin = d; cercano = c; }
+  }
+  if (!cercano) { $('distancia').textContent = '—'; return; }
+  const dx = cercano.position.x - nave.position.x;
+  const dz = cercano.position.z - nave.position.z;
+  const relativo = Math.atan2(-dx, -dz) - nav.yaw;
+  $('flecha').style.transform = `rotate(${-relativo}rad)`;
+  $('distancia').textContent = Math.round(dMin);
+}
+
+// ============================================================
+// 17. GAME LOOP
+// ============================================================
+const reloj = new THREE.Clock();
+let ultimoSegundo = -1;
+
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(reloj.getDelta(), 0.05); // delta time
+  const t = reloj.elapsedTime;
+
+  animarCristales(t);
+  actualizarMorph(dt);
+
+  if (estado === 'jugando') {
+    actualizarNave(dt);
+    actualizarCamara(dt);
+    actualizarArma(dt);
+    if (k('Space', 'Raton')) disparar();
+    if (fase === 'batalla' || fase === 'jefe') actualizarEnemigos(dt, t);
+    if (estado === 'jugando' && fase === 'jefe') actualizarJefe(dt, t);
+    if (estado === 'jugando') actualizarProyectiles(dt);
+    if (estado === 'jugando') revisarColisiones();
+    if (estado === 'jugando') actualizarRadar();
+    if (estado === 'jugando' && fase === 'cristales') {
+      tiempo -= dt;
+      if (Math.ceil(tiempo) !== ultimoSegundo) { ultimoSegundo = Math.ceil(tiempo); actualizarHUD(); }
+      if (tiempo <= 0) { tiempo = 0; actualizarHUD(); finDelJuego('¡Se acabó el tiempo!'); }
+    }
+  } else if (estado === 'menu') {
+    camera.position.set(Math.cos(t * 0.15) * 45, 22, Math.sin(t * 0.15) * 45);
+    camera.lookAt(0, 4, 0);
+    nave.position.set(0, 5 + Math.sin(t * 2) * 0.3, 0);
+    nave.rotation.y = t * 0.5;
+  }
+
+  actualizarArbolesCayendo(dt);
+  actualizarParticulas(dt);
+  renderer.render(scene, camera);
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// Bosque de fondo para el menú
+construirBosque(1, 2026);
+colocarCristales();
+window.__juegoListo = true;
+  </script>
+</body>
+</html>
