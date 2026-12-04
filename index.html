@@ -68,6 +68,33 @@
     .punto.lleno { background: #2de2b5; }
     .saldo { font-size: 20px; font-weight: 700; color: #ffd34d; }
 
+    #aviso.calmo { color: #7fffe0; text-shadow: 0 0 22px #00ffc0; font-size: 40px; }
+    #aviso.calmo small { color: #d6fff4; }
+    #aviso.mini { font-size: 18px; top: 24%; color: #7fffe0; text-shadow: 0 0 12px #00ffc0; }
+    #hudEscudoB b { color: #66ffee !important; }
+    .grupoTitulo { grid-column: 1 / -1; margin: 8px 0 -4px; font-weight: 800; letter-spacing: 1px; color: #ffd34d; text-align: left; font-size: 15px; border-bottom: 1px solid rgba(255, 211, 77, .25); padding-bottom: 4px; }
+    .mejora.bosque { border-color: rgba(157, 255, 122, .3); }
+    .mejora.bosque .nombre { color: #b6ff9a; }
+    .acciones { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    button.secundario { background: #1b2a4a; color: #eaf6ff; border: 1px solid #3a5585; }
+    button.secundario:hover:not(:disabled) { background: #26395f; }
+    #zonaTienda h3 { margin: 18px 0 0; color: #7fffe0; }
+    .escenario { font-size: 14px; opacity: .85; margin-top: 6px; }
+    /* Cinemáticas */
+    #cine { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+    #cine .franja { position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform .6s ease; }
+    #cine .franja.arriba { top: 0; transform: translateY(-100%); }
+    #cine .franja.abajo { bottom: 0; transform: translateY(100%); }
+    #cine.activa .franja { transform: none; }
+    #dialogo { position: absolute; left: 50%; bottom: calc(11vh + 18px); transform: translateX(-50%); width: min(760px, 92vw); display: flex; gap: 16px; align-items: flex-start;
+      padding: 16px 20px; border-radius: 14px; background: rgba(6, 10, 24, .9); border: 1px solid rgba(255, 211, 77, .45); box-shadow: 0 0 30px rgba(0, 0, 0, .6); opacity: 0; transition: opacity .4s; }
+    #cine.activa #dialogo.ver { opacity: 1; }
+    #retrato { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; background: radial-gradient(circle at 40% 35%, #3a3550, #0d0b18); border: 2px solid currentColor; animation: hablar .18s infinite alternate paused; }
+    #retrato.hablando { animation-play-state: running; }
+    @keyframes hablar { from { transform: scale(1); } to { transform: scale(1.06); filter: brightness(1.3); } }
+    #dialogoQuien { font-weight: 800; letter-spacing: 1px; margin-bottom: 4px; }
+    #dialogoTexto { font-size: 18px; line-height: 1.45; min-height: 52px; }
+    #dialogoAyuda { font-size: 12px; opacity: .55; margin-top: 8px; }
     #flash { position: fixed; inset: 0; pointer-events: none; background: #ff2b2b; opacity: 0; transition: opacity .25s; }
     #errorCarga { display: none; position: fixed; bottom: 12px; right: 12px; max-width: 520px; z-index: 99; padding: 12px 16px; border-radius: 10px; background: #3a0d12; border: 1px solid #ff6b6b; color: #ffd6d6; font-size: 13px; line-height: 1.4; }
   </style>
@@ -92,14 +119,26 @@
     <div>Puntos <b id="total">0</b></div>
     <div id="hudBosque" class="hidden">Bosque <b id="bosquePct">100%</b></div>
     <div id="hudEnemigos" class="hidden">Invasores <b id="enemigosN">0</b></div>
+    <div id="hudEscudoB" class="hidden">Escudo bosque <b id="escudoBN">0</b></div>
   </div>
   <div id="radar" class="caja hidden"><span id="radarTexto">Cristal más cercano:</span> <span id="flecha">↑</span> <b id="distancia">0</b> m</div>
-  <div id="barraJefe" class="hidden">NAVE NODRIZA<div class="barra"><div id="vidaJefe"></div></div></div>
+  <div id="barraJefe" class="hidden"><span id="nombreJefe">NAVE NODRIZA</span><div class="barra"><div id="vidaJefe"></div></div></div>
   <div id="arma" class="caja hidden">Calor del cañón<div class="barra"><div id="calorRelleno"></div></div><div id="misil"></div></div>
   <div id="info" class="hidden"></div>
   <div id="mira" class="hidden"></div>
   <div id="ganancia"></div>
   <div id="aviso" class="hidden"></div>
+  <div id="cine" class="hidden">
+    <div class="franja arriba"></div><div class="franja abajo"></div>
+    <div id="dialogo">
+      <div id="retrato">👾</div>
+      <div style="flex:1">
+        <div id="dialogoQuien"></div>
+        <div id="dialogoTexto"></div>
+        <div id="dialogoAyuda">Enter / Espacio / clic para continuar · Esc para saltar</div>
+      </div>
+    </div>
+  </div>
   <div id="flash"></div>
   <div id="errorCarga"></div>
 
@@ -108,7 +147,10 @@
       <h1>BOSQUE ESTELAR</h1>
       <p><b>Fase 1:</b> recoge los cristales del bosque generado con <b>L-Systems</b>.<br>
          <b>Fase 2:</b> naves invasoras vienen a derribar los árboles: destrúyelas.<br>
-         <b>Fase 3:</b> derrota a la <b>Nave Nodriza</b>. Con las monedas mejora tu nave.</p>
+         Cada 5 niveles: en el <b>3</b> un espía enemigo escapa para pedir refuerzos,
+         en el <b>4</b> llega el <b>Comandante Krayl</b> (mini jefe) y en el <b>5</b> la <b>Nave Nodriza</b>.<br>
+         Al terminar cada nivel, gasta tus monedas en <b>mejoras para la nave</b> y <b>defensas para el bosque</b>
+         (escudo y torretas). Cada nivel es un escenario nuevo.</p>
       <div class="controles">
         <span><kbd>W</kbd> <kbd>S</kbd></span><span>Avanzar / retroceder</span>
         <span><kbd>A</kbd> <kbd>D</kbd></span><span>Girar</span>
@@ -129,8 +171,14 @@
       <h2>¡Nivel completado!</h2>
       <p id="textoNivel"></p>
       <div class="saldo"><span class="moneda"></span><span id="monedasTienda">0</span> monedas</div>
-      <div id="mejoras"></div>
-      <button id="btnSiguiente">Siguiente nivel</button>
+      <div class="acciones">
+        <button id="btnAbrirTienda">🛒 Comprar mejoras <kbd>T</kbd></button>
+        <button id="btnSiguiente" class="secundario">Siguiente nivel <kbd>Enter</kbd></button>
+      </div>
+      <div id="zonaTienda" class="hidden">
+        <h3>Tienda de mejoras</h3>
+        <div id="mejoras"></div>
+      </div>
     </div>
   </div>
 
@@ -172,10 +220,32 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const MUNDO = 90;              // la nave se mueve entre -MUNDO y +MUNDO en X y Z
 const ALTURA_MIN = 1.5;
 const ALTURA_MAX = 22;
-const TIEMPO_NIVEL = 60;       // segundos de la fase de cristales
 const NUM_CRISTALES = 14;
 const RADIO_NAVE = 1.1;
 const AJUSTE_ROTACION_GLB = Math.PI; // si tu nave.glb mira hacia otro lado, cambia este valor
+
+// ---------------- DIFICULTAD (cambia estos números para ajustar el juego) ----------------
+const DIFICULTAD = {
+  tiempoNivel: 90,          // segundos para juntar cristales (antes 60)
+  vidasBase: 4,             // vidas al empezar (antes 3)
+  invulnerable: 2.2,        // segundos sin recibir daño tras un golpe (antes 1.5)
+  arbolQuitaVida: true,     // chocar con un árbol quita una vida (false = solo te empuja)
+  meta: (n) => Math.min(4 + n * 2, 16),                  // cristales por nivel (antes 5 + 3n)
+  invasores: (n) => Math.min(2 + n, 10),                 // invasores por oleada (antes 3 + 2n, hasta 13)
+  vidaInvasor: (n) => 2 + Math.ceil(n / 2),              // (antes 3 + n)
+  velInvasor: (n) => 7 + n * 0.6,                        // (antes 9 + n)
+  distanciaAtaque: 20,                                   // a qué distancia te persiguen (antes 24)
+  esperaDisparo: (n) => Math.max(1.4, 3 - n * 0.12),     // segundos entre disparos enemigos (antes 2.2 - 0.15n)
+  velOrbe: (n) => 14 + n * 1.5,                          // velocidad de sus disparos (antes 18 + 2n)
+  tiempoCorte: (n) => Math.max(2.8, 5 - n * 0.25),       // segundos que tardan en cortar un árbol (antes 3.8 - 0.3n)
+  bosquePerdido: 0.6,                                    // pierdes si cae este % del bosque (antes 0.5)
+  vidaNodriza: (n) => 60 + 38 * n,                       // jefe final cada 5 niveles (antes 120 + 80n en todos)
+  vidaComandante: (n) => 30 + 16 * n,                    // mini jefe del nivel 4, 9, 14...
+  velNodriza: (n) => 3 + n * 0.4,                        // (antes 4 + 0.5n)
+  monedasCristal: 3, monedasInvasor: (n) => 12 + 3 * n, monedasNodriza: (n) => 150 + 50 * n,
+  monedasComandante: (n) => 70 + 25 * n, monedasPorArbol: 1, // bono al final por cada árbol salvado
+};
+const TIEMPO_NIVEL = DIFICULTAD.tiempoNivel;
 
 const EJE_X = new THREE.Vector3(1, 0, 0);
 const EJE_Y = new THREE.Vector3(0, 1, 0);
@@ -205,7 +275,6 @@ camera.position.set(0, 8, 20);
 // ============================================================
 // 2. ILUMINACIÓN
 // ============================================================
-scene.add(new THREE.HemisphereLight(0x8fb3ff, 0x1a2b10, 0.7));
 const sol = new THREE.DirectionalLight(0xfff1d0, 2.2);
 sol.position.set(40, 80, 30);
 sol.castShadow = true;
@@ -218,18 +287,43 @@ scene.add(luzNave);
 // ============================================================
 // 3. SUELO CON TEXTURA
 // ============================================================
-function crearTexturaSuelo() {
+// Textura procedural del suelo: cada escenario da su color base, el color de las manchas y un detalle extra
+function crearTexturaSuelo(s) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#2b4621';
+  g.fillStyle = s.base;
   g.fillRect(0, 0, 256, 256);
+  const [r, gr, b] = s.mancha;
   for (let i = 0; i < 5000; i++) {
-    const v = 25 + Math.random() * 55;
-    g.fillStyle = `rgb(${(v * 0.55) | 0},${(v + 25) | 0},${(v * 0.4) | 0})`;
+    const v = 0.6 + Math.random() * 0.8;
+    g.fillStyle = `rgb(${(r * v) | 0},${(gr * v) | 0},${(b * v) | 0})`;
     g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
   }
-  g.strokeStyle = 'rgba(120,255,200,0.12)';
+  if (s.detalle === 'grietas') { // grietas de lava
+    g.strokeStyle = 'rgba(255,90,20,0.75)';
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 7; i++) {
+      let x = Math.random() * 256, y = Math.random() * 256;
+      g.beginPath(); g.moveTo(x, y);
+      for (let j = 0; j < 6; j++) { x += (Math.random() - 0.5) * 50; y += (Math.random() - 0.5) * 50; g.lineTo(x, y); }
+      g.stroke();
+    }
+  } else if (s.detalle === 'brillos') { // puntos luminosos (alienígena)
+    for (let i = 0; i < 60; i++) {
+      g.fillStyle = `rgba(80,255,240,${0.3 + Math.random() * 0.5})`;
+      g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 0, 7); g.fill();
+    }
+  } else if (s.detalle === 'dunas') { // ondas de arena
+    g.strokeStyle = 'rgba(120,70,30,0.18)';
+    g.lineWidth = 2;
+    for (let y = 8; y < 256; y += 16) {
+      g.beginPath();
+      for (let x = 0; x <= 256; x += 8) g.lineTo(x, y + Math.sin(x / 20 + y) * 3);
+      g.stroke();
+    }
+  }
+  g.strokeStyle = s.rejilla;
   g.lineWidth = 2;
   g.strokeRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(c);
@@ -238,7 +332,8 @@ function crearTexturaSuelo() {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-const matSuelo = new THREE.MeshStandardMaterial({ map: crearTexturaSuelo(), roughness: 0.95 });
+const matSuelo = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+let texturaPropia = null; // textures/suelo.jpg si existe
 const suelo = new THREE.Mesh(new THREE.PlaneGeometry(MUNDO * 2 + 60, MUNDO * 2 + 60), matSuelo);
 suelo.rotation.x = -Math.PI / 2;
 suelo.receiveShadow = true;
@@ -247,7 +342,9 @@ new THREE.TextureLoader().load('./textures/suelo.jpg', (tex) => {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(30, 30);
   tex.colorSpace = THREE.SRGBColorSpace;
+  texturaPropia = tex;
   matSuelo.map = tex;
+  matSuelo.color.set(escenarioActual?.tinteSuelo ?? 0xffffff); // con tu textura, el escenario solo la tiñe
   matSuelo.needsUpdate = true;
 }, undefined, () => {});
 
@@ -258,6 +355,7 @@ const borde = new THREE.LineSegments(
 borde.position.y = (ALTURA_MAX + 2) / 2;
 scene.add(borde);
 
+const matEstrellas = new THREE.PointsMaterial({ color: 0xffffff, size: 0.8, fog: false, transparent: true });
 { // estrellas
   const n = 1500, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -268,20 +366,288 @@ scene.add(borde);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.8, fog: false })));
+  scene.add(new THREE.Points(geo, matEstrellas));
+}
+
+// ============================================================
+// 3b. ESCENARIOS: cada nivel cambia el cielo, el suelo, la luz,
+//     la forma de los árboles (reglas del L-System), las montañas,
+//     la decoración del suelo y el clima (partículas)
+// ============================================================
+const ESCENARIOS = [
+  {
+    nombre: 'Bosque Esmeralda', subtitulo: 'Noche estrellada con luciérnagas',
+    cielo: 0x0b1026, niebla: [50, 200], estrellas: 1,
+    hemi: [0x8fb3ff, 0x1a2b10, 0.7], sol: [0xfff1d0, 2.2, [40, 80, 30]],
+    suelo: { base: '#2b4621', mancha: [30, 70, 22], rejilla: 'rgba(120,255,200,0.12)' }, tinteSuelo: 0xffffff,
+    regla: 'FF[+F][-F][&F][^F]', iteraciones: 3, angulo: 26, densidad: 1, hoja: 0.55, formaHoja: 'ico',
+    colorRama: 0x6b4a2b, hojas: { h: [0.25, 0.37], s: 0.6, l: [0.3, 0.45] }, brilloHoja: 0x000000,
+    montanas: { tipo: 'picos', color: 0x1d2a3a },
+    deco: ['rocas', 'flores'], colorRoca: 0x4a5560,
+    clima: { tipo: 'luciernagas', color: 0xd8ff6a, tam: 0.45, n: 260 },
+  },
+  {
+    nombre: 'Bosque Otoñal', subtitulo: 'Atardecer, hojas que caen y hongos',
+    cielo: 0x5a2d3a, niebla: [45, 190], estrellas: 0.25,
+    hemi: [0xffb27a, 0x3a2010, 0.8], sol: [0xff9a4a, 2.4, [-60, 35, 20]],
+    suelo: { base: '#5a3a1c', mancha: [120, 70, 25], rejilla: 'rgba(255,200,120,0.10)' }, tinteSuelo: 0xffc58a,
+    regla: 'F[+F]F[-F][&F][^F]', iteraciones: 3, angulo: 30, densidad: 1, hoja: 0.6, formaHoja: 'dodeca',
+    colorRama: 0x4a2f1c, hojas: { h: [0.0, 0.12], s: 0.8, l: [0.38, 0.52] }, brilloHoja: 0x000000,
+    montanas: { tipo: 'colinas', color: 0x4a2a35 },
+    deco: ['rocas', 'hongos'], colorRoca: 0x6a5a50,
+    clima: { tipo: 'hojas', color: 0xff8a2a, tam: 0.55, n: 500 },
+  },
+  {
+    nombre: 'Taiga Nevada', subtitulo: 'Pinos, nieve y montañas blancas',
+    cielo: 0x8ea4c2, niebla: [35, 170], estrellas: 0,
+    hemi: [0xdfefff, 0x6a7a90, 0.9], sol: [0xffffff, 1.8, [30, 70, -40]],
+    suelo: { base: '#dfe8f2', mancha: [200, 215, 235], rejilla: 'rgba(80,120,180,0.10)' }, tinteSuelo: 0xe8f2ff,
+    regla: 'F[&+F][&-F]F[^+F][^-F]', iteraciones: 3, angulo: 38, densidad: 1, hoja: 0.75, formaHoja: 'cono',
+    colorRama: 0x3a2a20, hojas: { h: [0.36, 0.44], s: 0.45, l: [0.18, 0.28] }, brilloHoja: 0x000000,
+    montanas: { tipo: 'nevados', color: 0x5d6d85 },
+    deco: ['rocas', 'nieve', 'hielo'], colorRoca: 0x7a8696,
+    clima: { tipo: 'nieve', color: 0xffffff, tam: 0.35, n: 1400 },
+  },
+  {
+    nombre: 'Cañón del Desierto', subtitulo: 'Acacias, cactus y mesetas rojas',
+    cielo: 0xe3a86b, niebla: [55, 210], estrellas: 0,
+    hemi: [0xffe0b0, 0x8a5a30, 0.9], sol: [0xfff0c0, 2.8, [50, 90, 10]],
+    suelo: { base: '#d6a565', mancha: [215, 160, 95], rejilla: 'rgba(140,70,20,0.12)', detalle: 'dunas' }, tinteSuelo: 0xffd9a0,
+    regla: 'F[+F][-F]F', iteraciones: 4, angulo: 34, densidad: 0.7, hoja: 0.5, formaHoja: 'ico',
+    colorRama: 0x5a3a22, hojas: { h: [0.17, 0.24], s: 0.45, l: [0.3, 0.4] }, brilloHoja: 0x000000,
+    montanas: { tipo: 'mesetas', color: 0xa8502e },
+    deco: ['rocas', 'cactus'], colorRoca: 0xa06040,
+    clima: { tipo: 'polvo', color: 0xf0c890, tam: 0.3, n: 700 },
+  },
+  {
+    nombre: 'Jungla Alienígena', subtitulo: 'Plantas luminosas y esporas flotantes',
+    cielo: 0x1a0630, niebla: [40, 180], estrellas: 1,
+    hemi: [0xc08aff, 0x0a3a3a, 0.8], sol: [0x9affea, 1.6, [-30, 70, -50]],
+    suelo: { base: '#10283a', mancha: [20, 60, 80], rejilla: 'rgba(200,120,255,0.15)', detalle: 'brillos' }, tinteSuelo: 0xc0a0ff,
+    regla: 'F[+F][&F]F[-F][^F]', iteraciones: 3, angulo: 32, densidad: 1, hoja: 0.65, formaHoja: 'tetra',
+    colorRama: 0x3a2a5a, hojas: { h: [0.75, 0.92], s: 0.85, l: [0.45, 0.6] }, brilloHoja: 0x2a0844,
+    montanas: { tipo: 'agujas', color: 0x2a1450 },
+    deco: ['rocas', 'cristales', 'hongosLuz'], colorRoca: 0x3a3060,
+    clima: { tipo: 'esporas', color: 0x5affea, tam: 0.4, n: 450 },
+  },
+  {
+    nombre: 'Tierras Volcánicas', subtitulo: 'Árboles quemados, lava y brasas',
+    cielo: 0x1c0806, niebla: [35, 160], estrellas: 0.4,
+    hemi: [0xff7a4a, 0x200808, 0.6], sol: [0xff6a3a, 1.8, [20, 60, 60]],
+    suelo: { base: '#1e1714', mancha: [45, 35, 30], rejilla: 'rgba(255,90,40,0.15)', detalle: 'grietas' }, tinteSuelo: 0x8a6a60,
+    regla: 'FF[+F][-F]', iteraciones: 4, angulo: 30, densidad: 0.8, hoja: 0.35, formaHoja: 'ico',
+    colorRama: 0x221a18, hojas: { h: [0.0, 0.06], s: 0.9, l: [0.3, 0.45] }, brilloHoja: 0x401000,
+    montanas: { tipo: 'volcanes', color: 0x2a1c18 },
+    deco: ['rocas', 'lava'], colorRoca: 0x1a1414,
+    clima: { tipo: 'brasas', color: 0xff7a2a, tam: 0.35, n: 450 },
+  },
+];
+let escenarioActual = null;
+const escenarioDeNivel = (n) => ESCENARIOS[(n - 1) % ESCENARIOS.length];
+const texturasSuelo = new Map();
+
+const hemiLuz = new THREE.HemisphereLight(0x8fb3ff, 0x1a2b10, 0.7);
+scene.add(hemiLuz);
+
+function aplicarEscenario(esc) {
+  escenarioActual = esc;
+  scene.background.setHex(esc.cielo);
+  scene.fog.color.setHex(esc.cielo);
+  [scene.fog.near, scene.fog.far] = esc.niebla;
+  matEstrellas.opacity = esc.estrellas;
+  matEstrellas.visible = esc.estrellas > 0;
+  hemiLuz.color.setHex(esc.hemi[0]);
+  hemiLuz.groundColor.setHex(esc.hemi[1]);
+  hemiLuz.intensity = esc.hemi[2];
+  sol.color.setHex(esc.sol[0]);
+  sol.intensity = esc.sol[1];
+  sol.position.set(...esc.sol[2]);
+  if (texturaPropia) {
+    matSuelo.map = texturaPropia;
+    matSuelo.color.setHex(esc.tinteSuelo);
+  } else {
+    if (!texturasSuelo.has(esc)) texturasSuelo.set(esc, crearTexturaSuelo(esc.suelo));
+    matSuelo.map = texturasSuelo.get(esc);
+    matSuelo.color.setHex(0xffffff);
+  }
+  matSuelo.needsUpdate = true;
+  matRama.color.setHex(esc.colorRama);
+  matHoja.emissive.setHex(esc.brilloHoja);
+  borde.material.color.setHex(esc.estrellas > 0.5 ? 0x2de2b5 : 0x1a6a5a);
+  prepararClima(esc.clima);
+}
+
+// ---- Montañas alrededor del mapa (cambian según el escenario) ----
+let montanas = null;
+const matsMontana = {};
+const matMontana = (color, emisivo = 0x000000) =>
+  (matsMontana[color + '_' + emisivo] ??= new THREE.MeshStandardMaterial({ color, emissive: emisivo, roughness: 1, flatShading: true }));
+const geoPico = new THREE.ConeGeometry(1, 1, 7);
+const geoColina = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+const geoMeseta = new THREE.CylinderGeometry(0.8, 1, 1, 8);
+
+function construirMontanas(esc, rand) {
+  if (montanas) scene.remove(montanas);
+  montanas = new THREE.Group();
+  const { tipo, color } = esc.montanas;
+  const n = 34;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rand() * 0.15;
+    const r = 135 + rand() * 30;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const alto = 25 + rand() * 40, ancho = 18 + rand() * 18;
+    let m;
+    if (tipo === 'colinas') {
+      m = new THREE.Mesh(geoColina, matMontana(color));
+      m.scale.set(ancho * 1.3, alto * 0.7, ancho * 1.3);
+    } else if (tipo === 'mesetas') {
+      m = new THREE.Mesh(geoMeseta, matMontana(color));
+      m.scale.set(ancho, alto * 0.7, ancho);
+      m.position.y = alto * 0.35;
+    } else if (tipo === 'agujas') {
+      m = new THREE.Mesh(geoPico, matMontana(color, 0x1a0630));
+      m.scale.set(ancho * 0.35, alto * 1.6, ancho * 0.35);
+      m.position.y = alto * 0.8;
+    } else { // picos, nevados, volcanes
+      m = new THREE.Mesh(geoPico, matMontana(color));
+      m.scale.set(ancho, alto, ancho);
+      m.position.y = alto / 2;
+      if (tipo === 'nevados') { // capa de nieve en la cima
+        const cima = new THREE.Mesh(geoPico, matMontana(0xf4f8ff));
+        cima.scale.set(0.42, 0.42, 0.42);
+        cima.position.y = 0.29;
+        m.add(cima);
+      } else if (tipo === 'volcanes' && i % 4 === 0) { // cráter con lava
+        const lava = new THREE.Mesh(geoPico, matMontana(0xff4a10, 0xff3a00));
+        lava.scale.set(0.2, 0.2, 0.2);
+        lava.position.y = 0.42;
+        m.add(lava);
+      }
+    }
+    m.position.x = x;
+    m.position.z = z;
+    m.rotation.y = rand() * Math.PI;
+    montanas.add(m);
+  }
+  scene.add(montanas);
+}
+
+// ---- Decoración del suelo: rocas, flores, hongos, cactus, hielo, lava... (InstancedMesh) ----
+let decoracion = null;
+const DECO = {
+  rocas:     { geo: new THREE.DodecahedronGeometry(1, 0), n: 70, escala: [0.4, 1.1], aplastar: 0.6 },
+  flores:    { geo: new THREE.SphereGeometry(0.18, 8, 6), n: 120, escala: [0.8, 1.4], alto: 0.25, mat: () => new THREE.MeshStandardMaterial({ color: 0xffe0f0, emissive: 0xff66cc, emissiveIntensity: 0.8 }) },
+  hongos:    { geo: new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), tallo: true, n: 60, escala: [0.6, 1.3], alto: 0.6, mat: () => new THREE.MeshStandardMaterial({ color: 0xc0302a, roughness: 0.6 }) },
+  nieve:     { geo: new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), n: 60, escala: [1, 2.6], aplastar: 0.35, mat: () => new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 1 }) },
+  hielo:     { geo: new THREE.ConeGeometry(0.35, 1.8, 5), n: 45, escala: [0.6, 1.1], alto: 0.8, mat: () => new THREE.MeshStandardMaterial({ color: 0xaee8ff, emissive: 0x2a6a9a, emissiveIntensity: 0.5, transparent: true, opacity: 0.85, roughness: 0.1 }) },
+  cactus:    { geo: new THREE.CapsuleGeometry(0.35, 1.4, 4, 8), n: 45, escala: [0.7, 1.2], alto: 1, mat: () => new THREE.MeshStandardMaterial({ color: 0x4a7a3a, roughness: 0.8 }) },
+  cristales: { geo: new THREE.OctahedronGeometry(0.5, 0), n: 70, escala: [0.6, 1.6], alto: 0.5, estirar: 2.2, mat: () => new THREE.MeshStandardMaterial({ color: 0x5affea, emissive: 0x20c0b0, emissiveIntensity: 1.2 }) },
+  hongosLuz: { geo: new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), tallo: true, n: 50, escala: [0.8, 1.6], alto: 0.6, mat: () => new THREE.MeshStandardMaterial({ color: 0xff7aff, emissive: 0xc020d0, emissiveIntensity: 1 }) },
+  lava:      { geo: new THREE.CircleGeometry(1, 14), n: 28, escala: [1.5, 3.5], alto: 0.05, plano: true, mat: () => new THREE.MeshStandardMaterial({ color: 0xff5a10, emissive: 0xff3a00, emissiveIntensity: 1.6 }) },
+};
+const geoTallo = new THREE.CylinderGeometry(0.12, 0.16, 0.6, 6);
+const matTallo = new THREE.MeshStandardMaterial({ color: 0xeee0d0, roughness: 0.8 });
+const matRoca = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
+
+function construirDecoracion(esc, rand, bases) {
+  if (decoracion) { scene.remove(decoracion); decoracion.children.forEach((m) => m.dispose()); }
+  decoracion = new THREE.Group();
+  matRoca.color.setHex(esc.colorRoca);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  for (const tipo of esc.deco) {
+    const d = DECO[tipo];
+    d.material ??= d.mat ? d.mat() : matRoca;
+    const malla = new THREE.InstancedMesh(d.geo, d.material, d.n);
+    const tallos = d.tallo ? new THREE.InstancedMesh(geoTallo, matTallo, d.n) : null;
+    let i = 0;
+    for (let intento = 0; intento < d.n * 6 && i < d.n; intento++) {
+      const x = (rand() * 2 - 1) * (MUNDO + 10), z = (rand() * 2 - 1) * (MUNDO + 10);
+      if (x * x + z * z < 12 * 12) continue;
+      if (bases.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < 2.5 * 2.5)) continue;
+      const e = d.escala[0] + rand() * (d.escala[1] - d.escala[0]);
+      s.set(e, e * (d.aplastar ?? 1) * (d.estirar ?? 1), e);
+      if (d.plano) q.setFromAxisAngle(EJE_X, -Math.PI / 2);
+      else q.setFromEuler(new THREE.Euler((rand() - 0.5) * 0.3, rand() * Math.PI * 2, (rand() - 0.5) * 0.3));
+      p.set(x, (d.alto ?? 0.2) * e, z);
+      malla.setMatrixAt(i, m4.compose(p, q, s));
+      if (tallos) tallos.setMatrixAt(i, m4.compose(p.clone().setY(0.3 * e), q, new THREE.Vector3(e, e, e)));
+      i++;
+    }
+    malla.count = i;
+    malla.castShadow = tipo !== 'lava';
+    malla.receiveShadow = true;
+    decoracion.add(malla);
+    if (tallos) { tallos.count = i; decoracion.add(tallos); }
+  }
+  scene.add(decoracion);
+}
+
+// ---- Clima: partículas que cambian según el escenario (nieve, hojas, brasas...) ----
+const CLIMA_MAX = 1400;
+const geoClima = new THREE.BufferGeometry();
+const posClima = new Float32Array(CLIMA_MAX * 3);
+const faseClima = new Float32Array(CLIMA_MAX);
+geoClima.setAttribute('position', new THREE.BufferAttribute(posClima, 3));
+const matClima = new THREE.PointsMaterial({ size: 0.4, transparent: true, opacity: 0.9, depthWrite: false });
+const clima = new THREE.Points(geoClima, matClima);
+clima.frustumCulled = false;
+scene.add(clima);
+let tipoClima = 'nieve';
+const LIM_CLIMA = MUNDO + 25, ALTO_CLIMA = 30;
+
+function prepararClima(c) {
+  tipoClima = c.tipo;
+  matClima.color.setHex(c.color);
+  matClima.size = c.tam;
+  matClima.blending = (c.tipo === 'luciernagas' || c.tipo === 'esporas' || c.tipo === 'brasas') ? THREE.AdditiveBlending : THREE.NormalBlending;
+  matClima.needsUpdate = true;
+  for (let i = 0; i < CLIMA_MAX; i++) {
+    posClima[i * 3] = (Math.random() * 2 - 1) * LIM_CLIMA;
+    posClima[i * 3 + 1] = Math.random() * ALTO_CLIMA;
+    posClima[i * 3 + 2] = (Math.random() * 2 - 1) * LIM_CLIMA;
+    faseClima[i] = Math.random() * 100;
+  }
+  geoClima.setDrawRange(0, c.n);
+  geoClima.attributes.position.needsUpdate = true;
+}
+
+function actualizarClima(dt, t) {
+  const n = geoClima.drawRange.count;
+  for (let i = 0; i < n; i++) {
+    const j = i * 3, f = faseClima[i];
+    let vx = 0, vy = 0, vz = 0;
+    switch (tipoClima) {
+      case 'nieve':       vy = -2.2; vx = Math.sin(t * 0.8 + f) * 0.8; vz = 0.4; break;
+      case 'hojas':       vy = -1.6; vx = Math.sin(t * 1.6 + f) * 2.2; vz = Math.cos(t * 1.1 + f) * 1.2; break;
+      case 'polvo':       vx = 7 + Math.sin(f) * 2; vy = Math.sin(t * 2 + f) * 0.4; break;
+      case 'brasas':      vy = 2.5 + (f % 1.5); vx = Math.sin(t * 3 + f) * 0.8; break;
+      case 'esporas':     vy = 0.5 + Math.sin(t + f) * 0.6; vx = Math.sin(t * 0.5 + f) * 1.2; vz = Math.cos(t * 0.4 + f) * 1.2; break;
+      case 'luciernagas': vx = Math.sin(t * 0.9 + f) * 1.5; vy = Math.sin(t * 1.3 + f * 2) * 0.8; vz = Math.cos(t * 0.7 + f) * 1.5; break;
+    }
+    posClima[j] += vx * dt; posClima[j + 1] += vy * dt; posClima[j + 2] += vz * dt;
+    if (posClima[j + 1] < 0) posClima[j + 1] += ALTO_CLIMA;
+    if (posClima[j + 1] > ALTO_CLIMA) posClima[j + 1] -= ALTO_CLIMA;
+    if (posClima[j] > LIM_CLIMA) posClima[j] -= 2 * LIM_CLIMA;
+    if (posClima[j] < -LIM_CLIMA) posClima[j] += 2 * LIM_CLIMA;
+    if (posClima[j + 2] > LIM_CLIMA) posClima[j + 2] -= 2 * LIM_CLIMA;
+    if (posClima[j + 2] < -LIM_CLIMA) posClima[j + 2] += 2 * LIM_CLIMA;
+  }
+  geoClima.attributes.position.needsUpdate = true;
+  if (tipoClima === 'luciernagas') matClima.opacity = 0.6 + 0.4 * Math.sin(t * 3);
+  else matClima.opacity = 0.9;
 }
 
 // ============================================================
 // 4. L-SYSTEM (Semana 11)
 // ============================================================
 const AXIOMA = 'F';
-const REGLAS = { F: 'FF[+F][-F][&F][^F]' };
+let REGLAS = { F: 'FF[+F][-F][&F][^F]' }; // cambia según el escenario
 
-function generarCadena(axioma, iteraciones) {
+function generarCadena(axioma, iteraciones, reglas = REGLAS) {
   let cadena = axioma;
   for (let i = 0; i < iteraciones; i++) {
     let nueva = '';
-    for (const s of cadena) nueva += REGLAS[s] ?? s;
+    for (const s of cadena) nueva += reglas[s] ?? s;
     cadena = nueva;
   }
   return cadena;
@@ -304,6 +670,7 @@ function interpretarArbol(cadena, base, p, rand, ramas, hojas) {
   const pila = [];
   const qTmp = new THREE.Quaternion();
   const min = base.clone(), max = base.clone();
+  let tronco = 0; // altura alcanzada por los segmentos de profundidad 0
   const girar = (eje, ang) => { qTmp.setFromAxisAngle(eje, ang); q.multiply(qTmp); };
   const ang = () => p.angulo * (0.8 + rand() * 0.4);
 
@@ -318,6 +685,7 @@ function interpretarArbol(cadena, base, p, rand, ramas, hojas) {
         const centro = pos.clone().lerp(fin, 0.5);
         ramas.push(new THREE.Matrix4().compose(centro, q.clone(), new THREE.Vector3(radio, largo, radio)));
         min.min(fin); max.max(fin);
+        if (prof === 0) tronco = Math.max(tronco, fin.y - base.y);
         pos = fin;
         const sig = cadena[i + 1];
         if (sig === ']' || sig === undefined) {
@@ -340,20 +708,29 @@ function interpretarArbol(cadena, base, p, rand, ramas, hojas) {
         break;
     }
   }
-  return { min, max };
+  return { min, max, tronco };
 }
 
 function parametrosNivel(n) {
+  const esc = escenarioDeNivel(n);
+  const vuelta = Math.floor((n - 1) / ESCENARIOS.length); // al repetir escenarios, el bosque crece
   return {
-    iteraciones: 3,
-    anguloGrados: Math.min(22 + n * 4, 42),
-    arboles: Math.min(30 + n * 10, 85),
-    meta: 5 + n * 3,
+    escenario: esc,
+    regla: esc.regla,
+    iteraciones: esc.iteraciones,
+    anguloGrados: Math.min(esc.angulo + vuelta * 4, 44),
+    arboles: Math.round(Math.min(30 + n * 8, 80) * esc.densidad),
+    meta: DIFICULTAD.meta(n),
   };
 }
 
 const geoRama = new THREE.CylinderGeometry(0.65, 1, 1, 6);
-const geoHoja = new THREE.IcosahedronGeometry(1, 0);
+const GEO_HOJAS = {
+  ico: new THREE.IcosahedronGeometry(1, 0),
+  dodeca: new THREE.DodecahedronGeometry(0.9, 0),
+  cono: new THREE.ConeGeometry(1.1, 1.8, 7),
+  tetra: new THREE.TetrahedronGeometry(1.2, 0),
+};
 const matRama = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.9 });
 const matHoja = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, flatShading: true });
 
@@ -371,6 +748,9 @@ function construirBosque(nivel, semilla) {
   }
   const rand = mulberry32(semilla);
   const pn = parametrosNivel(nivel);
+  const esc = pn.escenario;
+  aplicarEscenario(esc);
+  REGLAS = { F: pn.regla };
   const cadena = generarCadena(AXIOMA, pn.iteraciones);
   const ramas = [], hojas = [];
   colisionadores = [];
@@ -391,11 +771,11 @@ function construirBosque(nivel, semilla) {
     const longitud = 0.95 + rand() * 0.45;
     const p = {
       angulo: THREE.MathUtils.degToRad(pn.anguloGrados),
-      longitud, factorLongitud: 0.62, radio: 0.3, factorRadio: 0.55, hoja: 0.55,
+      longitud, factorLongitud: pn.iteraciones > 3 ? 0.68 : 0.62, radio: 0.3, factorRadio: 0.55, hoja: esc.hoja,
     };
     const r0 = ramas.length, h0 = hojas.length;
-    const { min, max } = interpretarArbol(cadena, base, p, rand, ramas, hojas);
-    const altoTronco = Math.pow(2, pn.iteraciones) * longitud * 0.85;
+    const { min, max, tronco } = interpretarArbol(cadena, base, p, rand, ramas, hojas);
+    const altoTronco = tronco * 0.85;
     const centro = min.clone().add(max).multiplyScalar(0.5);
     centro.y = Math.max(centro.y, altoTronco);
     const tam = max.clone().sub(min);
@@ -414,11 +794,12 @@ function construirBosque(nivel, semilla) {
   mallaRamas.castShadow = true;
   mallaRamas.receiveShadow = true;
 
-  const mallaHojas = new THREE.InstancedMesh(geoHoja, matHoja, hojas.length);
+  const mallaHojas = new THREE.InstancedMesh(GEO_HOJAS[esc.formaHoja], matHoja, hojas.length);
   const color = new THREE.Color();
+  const ch = esc.hojas;
   hojas.forEach((m, i) => {
     mallaHojas.setMatrixAt(i, m);
-    color.setHSL(0.25 + rand() * 0.12, 0.6, 0.3 + rand() * 0.15);
+    color.setHSL(ch.h[0] + rand() * (ch.h[1] - ch.h[0]), ch.s, ch.l[0] + rand() * (ch.l[1] - ch.l[0]));
     mallaHojas.setColorAt(i, color);
   });
   mallaHojas.castShadow = true;
@@ -433,6 +814,9 @@ function construirBosque(nivel, semilla) {
   matricesHojas = hojas;
   arbolesCayendo.length = 0;
   infoBosque = { ...pn, semilla, ramas: ramas.length, hojas: hojas.length };
+  construirMontanas(esc, rand);
+  construirDecoracion(esc, rand, bases);
+  construirTorretas(bases);
 }
 
 function chocaConArbol(p) {
@@ -688,13 +1072,19 @@ function animarCristales(t) {
 // 8. MONEDAS Y MEJORAS
 // ============================================================
 const MEJORAS = [
-  { id: 'propulsores', nombre: 'Propulsores', desc: '+15 % de velocidad, turbo y giro por nivel.', costos: [25, 45, 70, 100] },
-  { id: 'escudo', nombre: 'Escudo reforzado', desc: '+1 vida máxima y más tiempo de invulnerabilidad tras un golpe.', costos: [40, 75, 120] },
-  { id: 'canon', nombre: 'Cañón de plasma', desc: '+1 de daño por disparo.', costos: [30, 55, 85, 120] },
-  { id: 'refrigeracion', nombre: 'Refrigeración', desc: 'Dispara más rápido y el cañón se calienta menos.', costos: [25, 45, 70, 100] },
-  { id: 'multicanon', nombre: 'Multicañón', desc: 'Nivel 1: disparo doble. Nivel 2: disparo triple.', costos: [80, 150] },
-  { id: 'misiles', nombre: 'Misiles teledirigidos', desc: 'Tecla F: un misil persigue al enemigo más cercano a la mira y explota en área. Cada nivel recarga más rápido y pega más fuerte.', costos: [70, 110, 160] },
+  // --- Nave ---
+  { id: 'propulsores', grupo: 'nave', nombre: 'Propulsores', desc: '+15 % de velocidad, turbo y giro por nivel.', costos: [20, 40, 60, 85] },
+  { id: 'escudo', grupo: 'nave', nombre: 'Escudo reforzado', desc: '+1 vida máxima y más tiempo de invulnerabilidad tras un golpe.', costos: [35, 65, 100] },
+  { id: 'canon', grupo: 'nave', nombre: 'Cañón de plasma', desc: '+1 de daño por disparo.', costos: [25, 45, 70, 100] },
+  { id: 'refrigeracion', grupo: 'nave', nombre: 'Refrigeración', desc: 'Dispara más rápido y el cañón se calienta menos.', costos: [20, 40, 60, 85] },
+  { id: 'multicanon', grupo: 'nave', nombre: 'Multicañón', desc: 'Nivel 1: disparo doble. Nivel 2: disparo triple.', costos: [70, 130] },
+  { id: 'misiles', grupo: 'nave', nombre: 'Misiles teledirigidos', desc: 'Tecla F: un misil persigue al enemigo más cercano a la mira y explota en área. Cada nivel recarga más rápido y pega más fuerte.', costos: [60, 95, 140] },
+  // --- Defensas del bosque ---
+  { id: 'escudoBosque', grupo: 'bosque', nombre: '🛡 Escudo del bosque', desc: 'Una cúpula de energía cubre el bosque: los láseres tardan +40 % más en cortar cada árbol por nivel, y cada nivel de mejora bloquea por completo 2 talas en cada nivel del juego (el atacante queda aturdido).', costos: [45, 80, 130] },
+  { id: 'torretas', grupo: 'bosque', nombre: '🗼 Torretas defensivas', desc: 'Torretas en el suelo que disparan solas a los invasores y a la nodriza. Cada nivel añade 2 torretas (máx. 6).', costos: [50, 90, 140] },
+  { id: 'municion', grupo: 'bosque', nombre: '⚡ Munición de torretas', desc: 'Las torretas disparan más rápido, llegan más lejos y hacen +1 de daño por nivel.', costos: [40, 75, 120] },
 ];
+const GRUPOS_MEJORAS = { nave: '🚀 Mejoras de la nave', bosque: '🌲 Defensas del bosque' };
 let mejoras = {};
 let monedas = 0;
 let monedasNivel = 0;
@@ -710,14 +1100,21 @@ function stats() {
     velocidad: 16 * (1 + 0.15 * mejoras.propulsores),
     turbo: 28 * (1 + 0.15 * mejoras.propulsores),
     giro: 1.9 * (1 + 0.1 * mejoras.propulsores),
-    vidasMax: 3 + mejoras.escudo,
-    invulnerable: 1.5 + 0.3 * mejoras.escudo,
+    vidasMax: DIFICULTAD.vidasBase + mejoras.escudo,
+    invulnerable: DIFICULTAD.invulnerable + 0.3 * mejoras.escudo,
     dano: 1 + mejoras.canon,
     cadencia: 0.24 - 0.03 * mejoras.refrigeracion,
-    calor: 0.11 * (1 - 0.15 * mejoras.refrigeracion),
+    calor: 0.09 * (1 - 0.15 * mejoras.refrigeracion),
     canones: 1 + mejoras.multicanon,
     recargaMisil: [Infinity, 6, 4.5, 3][mejoras.misiles],
     danoMisil: 6 + 3 * mejoras.misiles,
+    // Defensas del bosque
+    cortarLento: 1 + 0.4 * mejoras.escudoBosque,
+    bloqueos: 2 * mejoras.escudoBosque,
+    torretas: 2 * mejoras.torretas,
+    alcanceTorreta: 34 + 8 * mejoras.municion,
+    cadenciaTorreta: 0.85 / (1 + 0.35 * mejoras.municion),
+    danoTorreta: 1 + mejoras.municion,
   };
 }
 
@@ -735,15 +1132,25 @@ function ganarMonedas(n) {
 
 function renderTienda() {
   $('monedasTienda').textContent = monedas;
-  $('mejoras').innerHTML = MEJORAS.map((m) => {
-    const nivelM = mejoras[m.id], max = m.costos.length, costo = m.costos[nivelM];
-    const puntos = Array.from({ length: max }, (_, i) => `<span class="punto${i < nivelM ? ' lleno' : ''}"></span>`).join('');
-    const boton = nivelM >= max
-      ? '<button disabled>Al máximo</button>'
-      : `<button data-id="${m.id}" ${monedas < costo ? 'disabled' : ''}><span class="moneda"></span>${costo}</button>`;
-    return `<div class="mejora"><div class="nombre">${m.nombre}</div><div class="desc">${m.desc}</div><div>${puntos}</div>${boton}</div>`;
-  }).join('');
+  $('mejoras').innerHTML = Object.entries(GRUPOS_MEJORAS).map(([grupo, titulo]) =>
+    `<div class="grupoTitulo">${titulo}</div>` + MEJORAS.filter((m) => m.grupo === grupo).map((m) => {
+      const nivelM = mejoras[m.id], max = m.costos.length, costo = m.costos[nivelM];
+      const puntos = Array.from({ length: max }, (_, i) => `<span class="punto${i < nivelM ? ' lleno' : ''}"></span>`).join('');
+      const boton = nivelM >= max
+        ? '<button disabled>Al máximo</button>'
+        : `<button data-id="${m.id}" ${monedas < costo ? 'disabled' : ''}><span class="moneda"></span>${costo}</button>`;
+      return `<div class="mejora ${grupo}"><div class="nombre">${m.nombre}</div><div class="desc">${m.desc}</div><div>${puntos}</div>${boton}</div>`;
+    }).join('')
+  ).join('');
 }
+
+function alternarTienda(abrir) {
+  const abierta = abrir ?? $('zonaTienda').classList.contains('hidden');
+  mostrar('zonaTienda', abierta);
+  $('btnAbrirTienda').innerHTML = abierta ? 'Ocultar tienda <kbd>T</kbd>' : '🛒 Comprar mejoras <kbd>T</kbd>';
+  if (abierta) renderTienda();
+}
+$('btnAbrirTienda').onclick = () => alternarTienda();
 
 $('mejoras').addEventListener('click', (e) => {
   const id = e.target.closest('button[data-id]')?.dataset.id;
@@ -790,11 +1197,22 @@ function actualizarParticulas(dt) {
 }
 
 let temporizadorAviso = null;
-function avisar(html, segundos = 2.5) {
+function avisar(html, segundos = 2.5, clase = '') {
+  $('aviso').className = clase;
   $('aviso').innerHTML = html;
   mostrar('aviso', true);
   clearTimeout(temporizadorAviso);
   temporizadorAviso = setTimeout(() => mostrar('aviso', false), segundos * 1000);
+}
+
+// Golpe leve (contra un árbol): te empuja pero no quita vida
+function rebotar(desde) {
+  nav.invulnerable = 0.6;
+  nav.vel = -nav.vel * 0.3;
+  const empuje = nave.position.clone().sub(desde).setY(0);
+  if (empuje.lengthSq() > 0.0001) nave.position.add(empuje.normalize().multiplyScalar(3));
+  temblor = Math.max(temblor, 0.3);
+  dispararMorph(0xffaa40);
 }
 
 function recibirDanio(desde, motivo) {
@@ -853,7 +1271,9 @@ function crearEnemigo(pos) {
   scene.add(malla, rayo);
   enemigos.push({
     malla, rayo,
-    vida: 3 + nivel,
+    vida: DIFICULTAD.vidaInvasor(nivel),
+    aturdido: 0,
+    burbuja: crearBurbuja(),
     estado: 'buscar',     // buscar (cortar árboles) | atacar (perseguir al jugador)
     arbol: null, cortando: 0,
     cadencia: 1 + Math.random() * 1.5,
@@ -868,6 +1288,7 @@ function liberarArbol(e) {
   e.arbol = null;
   e.cortando = 0;
   e.rayo.visible = false;
+  if (e.burbuja) e.burbuja.visible = false;
 }
 
 function elegirArbol(e, desde) {
@@ -904,8 +1325,8 @@ function iniciarBatalla() {
   quitarCristales();
   batalla.destruidos = 0;
   // Pierdes si cae la mitad del bosque (entre la oleada y la nodriza)
-  batalla.limite = Math.max(4, Math.ceil(colisionadores.filter((c) => c.vivo).length * 0.5));
-  const n = Math.min(3 + nivel * 2, 13);
+  batalla.limite = Math.max(5, Math.ceil(colisionadores.filter((c) => c.vivo).length * DIFICULTAD.bosquePerdido));
+  const n = DIFICULTAD.invasores(nivel);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     crearEnemigo(new THREE.Vector3(Math.cos(a) * (MUNDO + 15), 14 + Math.random() * 4, Math.sin(a) * (MUNDO + 15)));
@@ -919,17 +1340,27 @@ function iniciarBatalla() {
 }
 
 function actualizarEnemigos(dt, t) {
-  const velocidad = 9 + nivel;
-  const tiempoCorte = Math.max(1.8, 3.8 - nivel * 0.3);
+  const velocidad = DIFICULTAD.velInvasor(nivel);
+  const tiempoCorte = DIFICULTAD.tiempoCorte(nivel) * stats().cortarLento;
 
   for (const e of enemigos) {
     const pos = e.malla.position;
     const distJugador = pos.distanceTo(nave.position);
 
-    if (distJugador < 24) {
+    // Aturdido por el escudo del bosque: gira sin control unos segundos
+    if (e.aturdido > 0) {
+      e.aturdido -= dt;
+      e.malla.rotation.y += dt * 9;
+      e.malla.position.y = Math.min(e.malla.position.y + dt * 2, ALTURA_MAX + 2);
+      e.golpe = Math.max(0, e.golpe - dt * 4);
+      e.malla.userData.casco.emissive.setRGB(0, e.aturdido * 0.25, e.aturdido * 0.25);
+      continue;
+    }
+
+    if (distJugador < DIFICULTAD.distanciaAtaque) {
       if (e.estado !== 'atacar') liberarArbol(e);
       e.estado = 'atacar';
-    } else if (e.estado === 'atacar' && distJugador > 38) {
+    } else if (e.estado === 'atacar' && distJugador > DIFICULTAD.distanciaAtaque + 14) {
       e.estado = 'buscar';
     }
 
@@ -946,8 +1377,8 @@ function actualizarEnemigos(dt, t) {
       mirarA = nave.position;
       e.cadencia -= dt;
       if (e.cadencia <= 0) {
-        e.cadencia = Math.max(0.9, 2.2 - nivel * 0.15) + Math.random() * 0.8;
-        dispararOrbe(pos, nave.position, 18 + nivel * 2);
+        e.cadencia = DIFICULTAD.esperaDisparo(nivel) + Math.random() * 0.8;
+        dispararOrbe(pos, nave.position, DIFICULTAD.velOrbe(nivel));
       }
     } else {
       if (!e.arbol || !e.arbol.vivo) { liberarArbol(e); elegirArbol(e, pos); }
@@ -965,18 +1396,21 @@ function actualizarEnemigos(dt, t) {
           puntoTronco.y = e.arbol.altoTronco * 0.5;
           colocarRayo(e.rayo, pos, puntoTronco);
           sacudirArbol(e.arbol, e.cortando / tiempoCorte, t);
+          mostrarBurbuja(e.burbuja, e.arbol, t);
           if (Math.random() < dt * 6) chispas(puntoTronco, 0xff5a2a, 1, 0.15);
           if (e.cortando >= tiempoCorte) {
             const arbol = e.arbol;
             e.arbol = null;
             e.cortando = 0;
             e.rayo.visible = false;
-            derribarArbol(arbol, pos);
+            e.burbuja.visible = false;
+            intentarDerribar(arbol, pos, e);
             if (estado !== 'jugando') return;
           }
         } else {
           e.cortando = 0;
           e.rayo.visible = false;
+          e.burbuja.visible = false;
         }
       }
     }
@@ -1008,25 +1442,111 @@ function enemigoDerribado(e) {
   chispas(e.malla.position, 0xff7a2a, 30, 0.35);
   chispas(e.malla.position, 0x2b2f3a, 15, 0.3);
   liberarArbol(e);
-  scene.remove(e.malla, e.rayo);
+  scene.remove(e.malla, e.rayo, e.burbuja);
   enemigos.splice(j, 1);
   total += 5;
   temblor = Math.max(temblor, 0.3);
-  ganarMonedas(10 + nivel * 2);
-  if (enemigos.length === 0 && fase === 'batalla') {
-    fase = 'transicion';
-    avisar('¡OLEADA ELIMINADA!<small>Algo grande se acerca...</small>', 2.5);
-    const n = nivel;
-    setTimeout(() => { if (estado === 'jugando' && fase === 'transicion' && nivel === n) iniciarJefe(); }, 2500);
+  ganarMonedas(DIFICULTAD.monedasInvasor(nivel));
+  if (enemigos.length === 0 && fase === 'batalla') oleadaEliminada();
+}
+
+// Qué pasa al final de cada nivel (ciclo de 5 niveles)
+function eventoNivel(n) {
+  const r = n % 5;
+  if (r === 0) return 'nodriza';
+  if (r === 4) return 'comandante';
+  if (r === 3) return 'espia';
+  return null;
+}
+
+function oleadaEliminada() {
+  fase = 'transicion';
+  const n = nivel;
+  const luego = (ms, fn) => setTimeout(() => { if (estado === 'jugando' && fase === 'transicion' && nivel === n) fn(); }, ms);
+  switch (eventoNivel(nivel)) {
+    case 'nodriza':
+      avisar('¡OLEADA ELIMINADA!<small>Algo enorme se acerca...</small>', 2.5);
+      luego(2500, () => { crearJefe('nodriza'); activarJefe(); });
+      break;
+    case 'comandante':
+      avisar('¡OLEADA ELIMINADA!<small>Una nave de mando se acerca...</small>', 2.2, 'calmo');
+      luego(2200, cinematicaComandante);
+      break;
+    case 'espia':
+      avisar('¡OLEADA ELIMINADA!<small>Espera... algo se mueve entre los árboles</small>', 2.2, 'calmo');
+      luego(2200, cinematicaEspia);
+      break;
+    default:
+      fase = 'victoria';
+      avisar('¡OLEADA ELIMINADA!<small>El bosque está a salvo</small>', 2.5, 'calmo');
+      setTimeout(() => { if (estado === 'jugando' && fase === 'victoria' && nivel === n) nivelCompletado(); }, 2600);
   }
 }
 
 // ============================================================
-// 11. JEFE: LA NAVE NODRIZA (mucha vida, corta árboles y llama refuerzos)
+// 11. JEFES: Comandante Krayl (mini jefe, nivel 4) y Nave Nodriza (nivel 5)
+//     Los dos cortan árboles con un láser grande, disparan en abanico y llaman refuerzos
 // ============================================================
-const jefe = { malla: null, rayo: null, vida: 0, vidaMax: 0, cadencia: 0, refuerzos: 0, arbol: null, cortando: 0, golpe: 0 };
-const RADIO_JEFE = 5.5;
+const jefe = { malla: null, rayo: null, vida: 0, vidaMax: 0, cadencia: 0, refuerzos: 0, arbol: null, cortando: 0, golpe: 0, radio: 5.5, tipo: null, aturdido: 0 };
 const origenRayoJefe = new THREE.Vector3();
+const matNucleoComandante = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0xb04aff) }, uGolpe: { value: 0 } },
+  vertexShader: VERT_BRILLO, fragmentShader: FRAG_BRILLO,
+});
+
+// Nave del Comandante Krayl: casco en flecha, núcleo morado y aletas que giran
+function crearComandante() {
+  const g = new THREE.Group();
+  const casco = new THREE.MeshStandardMaterial({ color: 0x2a2238, metalness: 0.8, roughness: 0.3, emissive: 0x000000 });
+  const acento = new THREE.MeshStandardMaterial({ color: 0xb04aff, emissive: 0x8a20ff, emissiveIntensity: 1.6 });
+  const cuerpo = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), casco);
+  cuerpo.scale.set(1.9, 0.75, 3.2);
+  const alaI = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 1.6), casco);
+  alaI.position.set(-2.3, -0.1, -0.6);
+  alaI.rotation.set(0, -0.45, 0.25);
+  const alaD = alaI.clone();
+  alaD.position.x = 2.3;
+  alaD.rotation.set(0, 0.45, -0.25);
+  const puntaI = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.6, 6), acento);
+  puntaI.rotation.x = Math.PI / 2;
+  puntaI.position.set(-3.6, -0.1, 0.2);
+  const puntaD = puntaI.clone();
+  puntaD.position.x = 3.6;
+  const nucleo = new THREE.Mesh(new THREE.SphereGeometry(0.9, 20, 14), matNucleoComandante);
+  nucleo.position.set(0, 0.55, 0.6);
+  const anillo = new THREE.Group(); // aletas giratorias alrededor del núcleo
+  for (let i = 0; i < 3; i++) {
+    const aleta = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 1.4), acento);
+    const a = (i / 3) * Math.PI * 2;
+    aleta.position.set(Math.cos(a) * 1.5, 0, Math.sin(a) * 1.5);
+    aleta.rotation.y = -a;
+    anillo.add(aleta);
+  }
+  anillo.position.copy(nucleo.position);
+  const ojo = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), acento);
+  ojo.position.set(0, 0.1, 3.1); // frente en +Z (lookAt)
+  g.add(cuerpo, alaI, alaD, puntaI, puntaD, nucleo, anillo, ojo);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData = { casco, anillo };
+  return g;
+}
+
+const TIPOS_JEFE = {
+  nodriza: {
+    nombre: 'NAVE NODRIZA', radar: 'Nave nodriza:', radio: 5.5, crear: () => crearNodriza(), nucleo: matNucleo,
+    vida: (n) => DIFICULTAD.vidaNodriza(n), vel: (n) => DIFICULTAD.velNodriza(n), mirar: false,
+    alturaSobreArbol: 9, alturaMin: 14, bajarRayo: 3, grosorRayo: 2.5, disparos: [3, 4], escoltas: 0,
+    refuerzos: (n) => (n >= 10 ? 2 : 1), monedas: (n) => DIFICULTAD.monedasNodriza(n), puntos: 50,
+    derrota: '¡NODRIZA DERRIBADA!<small>El bosque está a salvo... por ahora</small>',
+  },
+  comandante: {
+    nombre: 'COMANDANTE KRAYL', radar: 'Comandante Krayl:', radio: 3.4, crear: () => crearComandante(), nucleo: matNucleoComandante,
+    vida: (n) => DIFICULTAD.vidaComandante(n), vel: (n) => DIFICULTAD.velNodriza(n) + 2, mirar: true,
+    alturaSobreArbol: 6, alturaMin: 10, bajarRayo: 1.5, grosorRayo: 1.6, disparos: [2, 3], escoltas: 2,
+    refuerzos: () => 1, monedas: (n) => DIFICULTAD.monedasComandante(n), puntos: 30,
+    derrota: '¡COMANDANTE DERROTADO!<small>Antes de caer, Krayl envió una señal a la Nave Nodriza...</small>',
+  },
+};
 
 function crearNodriza() {
   const g = new THREE.Group();
@@ -1059,26 +1579,48 @@ function crearNodriza() {
   return g;
 }
 
-function iniciarJefe() {
-  fase = 'jefe';
-  jefe.vidaMax = 120 + 80 * nivel; // mucha vida: necesitarás mejoras
+// Crea la nave del jefe en la escena (todavía sin pelear: puede usarse en una cinemática)
+function crearJefe(idTipo, posicion = null) {
+  const tipo = TIPOS_JEFE[idTipo];
+  jefe.tipo = tipo;
+  jefe.radio = tipo.radio;
+  jefe.vidaMax = tipo.vida(nivel); // mucha vida: las mejoras y torretas ayudan
   jefe.vida = jefe.vidaMax;
+  jefe.aturdido = 0;
   jefe.cadencia = 3;
   jefe.refuerzos = 12;
   jefe.arbol = null;
   jefe.cortando = 0;
-  jefe.malla = crearNodriza();
-  const a = Math.random() * Math.PI * 2;
-  jefe.malla.position.set(Math.cos(a) * (MUNDO - 10), 18, Math.sin(a) * (MUNDO - 10));
-  jefe.malla.scale.setScalar(0.01);
+  jefe.golpe = 0;
+  jefe.malla = tipo.crear();
+  if (posicion) {
+    jefe.malla.position.copy(posicion);
+  } else {
+    const a = Math.random() * Math.PI * 2;
+    jefe.malla.position.set(Math.cos(a) * (MUNDO - 10), 18, Math.sin(a) * (MUNDO - 10));
+    jefe.malla.scale.setScalar(0.01); // aparece creciendo
+  }
   jefe.rayo = new THREE.Mesh(geoRayo, matRayo);
   jefe.rayo.visible = false;
+  jefe.burbuja = crearBurbuja();
   scene.add(jefe.malla, jefe.rayo);
-  $('radarTexto').textContent = 'Nave nodriza:';
+  if (modoWire) aplicarWireframe();
+}
+
+// Empieza la pelea
+function activarJefe() {
+  const tipo = jefe.tipo;
+  fase = 'jefe';
+  $('radarTexto').textContent = tipo.radar;
+  $('nombreJefe').textContent = tipo.nombre;
   mostrar('barraJefe', true);
   actualizarBarraJefe();
   temblor = 1;
-  avisar('¡NAVE NODRIZA!<small>Tiene mucho blindaje. Apunta bien y usa tus misiles.</small>', 3.5);
+  for (let i = 0; i < tipo.escoltas; i++) {
+    crearEnemigo(jefe.malla.position.clone().add(new THREE.Vector3((i ? 1 : -1) * 6, -1, -3)));
+  }
+  avisar(`¡${tipo.nombre}!<small>Tiene mucho blindaje. Apunta bien y usa tus misiles.</small>`, 3.5);
+  actualizarHUD();
 }
 
 function liberarArbolJefe() {
@@ -1086,74 +1628,85 @@ function liberarArbolJefe() {
   jefe.arbol = null;
   jefe.cortando = 0;
   if (jefe.rayo) jefe.rayo.visible = false;
+  if (jefe.burbuja) jefe.burbuja.visible = false;
 }
 
 function actualizarJefe(dt, t) {
   const m = jefe.malla;
   const furia = jefe.vida < jefe.vidaMax / 2;
   m.scale.setScalar(THREE.MathUtils.damp(m.scale.x, 1, 2, dt));
-  m.rotation.y += dt * (furia ? 0.8 : 0.3);
+  const tipo = jefe.tipo;
+  if (tipo.mirar) { // el comandante siempre te mira (lookAt solo en el plano horizontal)
+    m.lookAt(tmpV.set(nave.position.x, m.position.y, nave.position.z));
+  } else {
+    m.rotation.y += dt * (furia ? 0.8 : 0.3);
+  }
   m.userData.anillo.rotation.y -= dt * (furia ? 3 : 1.2);
-  matNucleo.uniforms.uTime.value = t;
+  tipo.nucleo.uniforms.uTime.value = t;
   jefe.golpe = Math.max(0, jefe.golpe - dt * 5);
-  matNucleo.uniforms.uGolpe.value = jefe.golpe;
+  tipo.nucleo.uniforms.uGolpe.value = jefe.golpe;
 
   // Se mueve hacia un árbol y lo derriba con un láser grande
   if (!jefe.arbol || !jefe.arbol.vivo) { liberarArbolJefe(); elegirArbol(jefe, m.position); }
   if (jefe.arbol) {
     destinoE.copy(jefe.arbol.copa);
-    destinoE.y = THREE.MathUtils.clamp(destinoE.y + 9, 14, ALTURA_MAX + 3);
+    destinoE.y = THREE.MathUtils.clamp(destinoE.y + tipo.alturaSobreArbol, tipo.alturaMin, ALTURA_MAX + 3);
   } else {
-    destinoE.copy(nave.position).setY(16);
+    destinoE.copy(nave.position).setY(tipo.alturaMin + 2);
   }
   tmpV.copy(destinoE).sub(m.position);
   const d = tmpV.length();
-  const vel = 4 + nivel * 0.5 + (furia ? 3 : 0);
+  const vel = tipo.vel(nivel) + (furia ? 2 : 0);
+  if (jefe.aturdido > 0) jefe.aturdido -= dt;
   if (d > 0.05) m.position.addScaledVector(tmpV, Math.min(vel * dt, d) / d);
   m.position.y += Math.sin(t * 1.5) * 0.02;
 
-  if (jefe.arbol && d < 3) {
+  if (jefe.arbol && d < 3 && jefe.aturdido <= 0) {
     jefe.cortando += dt;
-    const tiempoCorte = Math.max(2.2, 4.5 - nivel * 0.3);
+    const tiempoCorte = (DIFICULTAD.tiempoCorte(nivel) + 0.8) * stats().cortarLento;
     puntoTronco.copy(jefe.arbol.base);
     puntoTronco.y = jefe.arbol.altoTronco * 0.4;
-    origenRayoJefe.copy(m.position).y -= 3;
+    origenRayoJefe.copy(m.position).y -= tipo.bajarRayo;
     colocarRayo(jefe.rayo, origenRayoJefe, puntoTronco);
-    jefe.rayo.scale.x *= 2.5;
-    jefe.rayo.scale.z *= 2.5;
+    jefe.rayo.scale.x *= tipo.grosorRayo;
+    jefe.rayo.scale.z *= tipo.grosorRayo;
     sacudirArbol(jefe.arbol, jefe.cortando / tiempoCorte, t);
+    mostrarBurbuja(jefe.burbuja, jefe.arbol, t);
     if (jefe.cortando >= tiempoCorte) {
       const arbol = jefe.arbol;
       jefe.arbol = null;
       jefe.cortando = 0;
       jefe.rayo.visible = false;
-      derribarArbol(arbol, m.position);
+      jefe.burbuja.visible = false;
+      intentarDerribar(arbol, m.position, jefe);
       if (estado !== 'jugando') return;
     }
   } else if (jefe.rayo) {
     jefe.rayo.visible = false;
+    jefe.burbuja.visible = false;
   }
 
   // Ráfagas en abanico contra el jugador
   jefe.cadencia -= dt;
   if (jefe.cadencia <= 0) {
-    jefe.cadencia = Math.max(0.7, (furia ? 1.1 : 1.7) - nivel * 0.08);
-    const n = furia ? 5 : 3;
+    jefe.cadencia = Math.max(1.0, (furia ? 1.6 : 2.3) - nivel * 0.06);
+    const n = furia ? tipo.disparos[1] : tipo.disparos[0];
     const origen = tmpV.copy(m.position).setY(m.position.y - 1.5).clone();
-    for (let i = 0; i < n; i++) dispararOrbe(origen, nave.position, 20 + nivel * 2, (i - (n - 1) / 2) * 0.16);
+    for (let i = 0; i < n; i++) dispararOrbe(origen, nave.position, DIFICULTAD.velOrbe(nivel) + 3, (i - (n - 1) / 2) * 0.18);
   }
 
   // En modo furia llama refuerzos
   if (furia) {
     jefe.refuerzos -= dt;
-    if (jefe.refuerzos <= 0 && enemigos.length < 4) {
-      jefe.refuerzos = 14;
-      for (let i = 0; i < 2; i++) crearEnemigo(m.position.clone().add(new THREE.Vector3((i ? 1 : -1) * 7, -2, 0)));
+    if (jefe.refuerzos <= 0 && enemigos.length < 3) {
+      jefe.refuerzos = 18;
+      const cuantos = tipo.refuerzos(nivel);
+      for (let i = 0; i < cuantos; i++) crearEnemigo(m.position.clone().add(new THREE.Vector3((i ? 1 : -1) * 7, -2, 0)));
       avisar('¡REFUERZOS!', 1.5);
     }
   }
 
-  if (nav.invulnerable <= 0 && m.position.distanceTo(nave.position) < RADIO_JEFE + RADIO_NAVE) {
+  if (nav.invulnerable <= 0 && m.position.distanceTo(nave.position) < jefe.radio + RADIO_NAVE) {
     recibirDanio(m.position, 'Chocaste contra la nave nodriza.');
   }
 }
@@ -1177,19 +1730,320 @@ function jefeDerrotado() {
   chispas(p, 0xffffff, 30, 0.45);
   chispas(p, 0x23262f, 30, 0.5);
   liberarArbolJefe();
-  scene.remove(jefe.malla, jefe.rayo);
+  scene.remove(jefe.malla, jefe.rayo, jefe.burbuja);
   jefe.malla = null;
   mostrar('barraJefe', false);
   orbes.forEach((o) => scene.remove(o.mesh));
   orbes.length = 0;
-  enemigos.forEach((e) => { liberarArbol(e); chispas(e.malla.position, 0xff7a2a, 15, 0.3); scene.remove(e.malla, e.rayo); });
+  enemigos.forEach((e) => { liberarArbol(e); chispas(e.malla.position, 0xff7a2a, 15, 0.3); scene.remove(e.malla, e.rayo, e.burbuja); });
   enemigos.length = 0;
   temblor = 1.4;
-  total += 50;
-  ganarMonedas(100 + 50 * nivel);
-  avisar('¡NODRIZA DERRIBADA!<small>El bosque está a salvo</small>', 2.5);
+  total += jefe.tipo.puntos;
+  ganarMonedas(jefe.tipo.monedas(nivel));
+  avisar(jefe.tipo.derrota, 2.5);
   const n = nivel;
   setTimeout(() => { if (estado === 'jugando' && fase === 'victoria' && nivel === n) nivelCompletado(); }, 2600);
+}
+
+// ============================================================
+// 11a. CINEMÁTICAS: franjas negras, cámara orbitando al personaje
+//      y diálogo con efecto máquina de escribir
+// ============================================================
+const PERSONAJES = {
+  zix:   { nombre: 'EXPLORADOR ZIX', subtitulo: 'subordinado del Comandante Krayl', color: '#ffd34d', icono: '👽' },
+  krayl: { nombre: 'COMANDANTE KRAYL', subtitulo: 'jefe de escuadrón invasor', color: '#c08aff', icono: '👾' },
+};
+const cine = {
+  actor: null, lineas: [], i: 0, letras: 0, alTerminar: null, huye: false,
+  salida: 0, angulo: 0, destino: new THREE.Vector3(), terminada: true,
+};
+const camCine = new THREE.Vector3();
+
+// Nave del espía: un invasor dorado con antena de comunicaciones
+function crearEspia() {
+  const g = crearNaveEnemiga();
+  g.userData.casco.color.setHex(0x5a4a1a);
+  const antena = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 5), g.userData.casco);
+  antena.position.set(0, 0.9, -0.4);
+  const punta = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffaa00, emissiveIntensity: 2 }));
+  punta.position.set(0, 1.65, -0.4);
+  g.add(antena, punta);
+  g.userData.punta = punta;
+  g.scale.setScalar(1.15);
+  return g;
+}
+
+function iniciarCinematica({ actor, destino, lineas, huye = false, alTerminar }) {
+  fase = 'cinematica';
+  cine.actor = actor;
+  cine.destino.copy(destino);
+  cine.lineas = lineas;
+  cine.i = 0;
+  cine.letras = 0;
+  cine.huye = huye;
+  cine.salida = 0;
+  cine.alTerminar = alTerminar;
+  cine.terminada = false;
+  cine.angulo = nav.yaw + Math.PI * 0.85;
+  // Nada se mueve mientras hablan: quitamos proyectiles en vuelo
+  for (const arr of [balas, orbes, misiles]) { arr.forEach((o) => scene.remove(o.mesh)); arr.length = 0; }
+  for (const c in teclas) teclas[c] = false;
+  nav.vel = 0;
+  ['hud', 'radar', 'arma', 'mira', 'info', 'aviso'].forEach((id) => mostrar(id, false));
+  mostrar('cine', true);
+  requestAnimationFrame(() => $('cine').classList.add('activa'));
+  setTimeout(() => { if (!cine.terminada) { $('dialogo').classList.add('ver'); mostrarLinea(); } }, 700);
+}
+
+function mostrarLinea() {
+  const l = cine.lineas[cine.i];
+  const p = PERSONAJES[l.quien];
+  $('dialogo').style.borderColor = p.color;
+  $('retrato').textContent = p.icono;
+  $('retrato').style.color = p.color;
+  $('dialogoQuien').innerHTML = `<span style="color:${p.color}">${p.nombre}</span> <span style="opacity:.6;font-weight:400;font-size:13px">· ${p.subtitulo}</span>`;
+  $('dialogoTexto').textContent = '';
+  cine.letras = 0;
+}
+
+function avanzarDialogo() {
+  if (fase !== 'cinematica' || cine.salida > 0 || !$('dialogo').classList.contains('ver')) return;
+  const texto = cine.lineas[cine.i].texto;
+  if (cine.letras < texto.length) { cine.letras = texto.length; return; } // completa la frase
+  cine.i++;
+  if (cine.i < cine.lineas.length) { mostrarLinea(); return; }
+  $('dialogo').classList.remove('ver');
+  if (cine.huye) { cine.salida = 2.4; temblor = 0.3; } // el espía escapa volando
+  else terminarCinematica();
+}
+
+function terminarCinematica() {
+  if (cine.terminada) return;
+  cine.terminada = true;
+  $('cine').classList.remove('activa', 'ver');
+  $('dialogo').classList.remove('ver');
+  setTimeout(() => { if (cine.terminada) mostrar('cine', false); }, 600);
+  if (cine.huye && cine.actor) scene.remove(cine.actor);
+  cine.actor = null;
+  ['hud', 'radar', 'arma', 'mira', 'info'].forEach((id) => mostrar(id, true));
+  const fn = cine.alTerminar;
+  cine.alTerminar = null;
+  if (fn) fn();
+}
+
+function actualizarCinematica(dt, t) {
+  const a = cine.actor;
+  if (!a) return;
+  if (cine.salida > 0) {
+    // Huida: acelera hacia arriba y lejos, dejando una estela
+    cine.salida -= dt;
+    const k = 2.4 - cine.salida;
+    a.position.y += dt * (6 + k * 18);
+    a.position.addScaledVector(tmpV.set(Math.sin(cine.angulo), 0, Math.cos(cine.angulo)), -dt * k * 25);
+    a.rotation.z += dt * 4;
+    if (Math.random() < 0.7) chispas(a.position, 0xffd34d, 1, 0.2);
+    if (cine.salida <= 0) terminarCinematica();
+  } else {
+    // Llega flotando a su lugar y mira a la cámara
+    a.position.lerp(cine.destino, 1 - Math.exp(-2.2 * dt));
+    a.position.y += Math.sin(t * 2.2) * 0.01;
+    a.lookAt(camera.position);
+    if (a.userData.punta) a.userData.punta.visible = Math.sin(t * 10) > -0.3; // antena parpadeando
+    if (a.userData.anillo) a.userData.anillo.rotation.y -= dt * 1.5;
+    if (jefe.tipo?.nucleo) jefe.tipo.nucleo.uniforms.uTime.value = t;
+  }
+  // Máquina de escribir
+  const l = cine.lineas[cine.i];
+  const hablando = l && $('dialogo').classList.contains('ver') && cine.letras < l.texto.length;
+  if (hablando) {
+    cine.letras = Math.min(l.texto.length, cine.letras + dt * 40);
+    $('dialogoTexto').textContent = l.texto.slice(0, Math.floor(cine.letras));
+  }
+  $('retrato').classList.toggle('hablando', !!hablando);
+  // Cámara: órbita lenta alrededor del personaje
+  cine.angulo += dt * 0.12;
+  const dist = (a === jefe.malla ? 11 : 7.5);
+  camCine.set(Math.sin(cine.angulo) * dist, 2.2, Math.cos(cine.angulo) * dist).add(cine.salida > 0 ? cine.destino : a.position);
+  camera.position.lerp(camCine, 1 - Math.exp(-3 * dt));
+  camera.lookAt(a.position);
+}
+
+// Nivel 3: un espía sobrevive y avisa que su comandante viene con refuerzos
+function cinematicaEspia() {
+  frente.set(0, 0, -1).applyAxisAngle(EJE_Y, nav.yaw);
+  const destino = nave.position.clone().addScaledVector(frente, 14);
+  destino.y = THREE.MathUtils.clamp(nave.position.y + 3, 8, ALTURA_MAX);
+  const espia = crearEspia();
+  espia.position.copy(destino).add(new THREE.Vector3(0, 25, 0));
+  scene.add(espia);
+  if (modoWire) aplicarWireframe();
+  iniciarCinematica({
+    actor: espia, destino, huye: true,
+    lineas: [
+      { quien: 'zix', texto: '¡Alto ahí, piloto! ¿Creíste que habías acabado con todos nosotros?' },
+      { quien: 'zix', texto: 'Yo vi cómo derribaste a mi escuadrón... y ya se lo informé a mi superior.' },
+      { quien: 'zix', texto: 'El Comandante Krayl recibió mi alerta. ¡Viene en camino con refuerzos!' },
+      { quien: 'zix', texto: 'Disfruta tu bosque mientras puedas. ¡Krayl lo convertirá en cenizas! ¡Jajaja!' },
+    ],
+    alTerminar: () => {
+      fase = 'victoria';
+      avisar('EL ESPÍA ESCAPÓ<small>El Comandante Krayl llegará en el próximo nivel</small>', 2.5, 'calmo');
+      const n = nivel;
+      setTimeout(() => { if (estado === 'jugando' && fase === 'victoria' && nivel === n) nivelCompletado(); }, 2600);
+    },
+  });
+}
+
+// Nivel 4: llega el Comandante Krayl (mini jefe) y luego empieza la pelea
+function cinematicaComandante() {
+  frente.set(0, 0, -1).applyAxisAngle(EJE_Y, nav.yaw);
+  const destino = nave.position.clone().addScaledVector(frente, 26);
+  destino.x = THREE.MathUtils.clamp(destino.x, -MUNDO + 10, MUNDO - 10);
+  destino.z = THREE.MathUtils.clamp(destino.z, -MUNDO + 10, MUNDO - 10);
+  destino.y = 14;
+  crearJefe('comandante', destino.clone().addScaledVector(frente, 60).setY(30));
+  iniciarCinematica({
+    actor: jefe.malla, destino,
+    lineas: [
+      { quien: 'krayl', texto: 'Así que tú eres el piloto del que tanto chilla Zix.' },
+      { quien: 'krayl', texto: 'Traje refuerzos, como él prometió. Pero a ti te derribaré yo mismo.' },
+      { quien: 'krayl', texto: 'Y si de algún milagro sobrevives... la Nave Nodriza terminará el trabajo.' },
+    ],
+    alTerminar: activarJefe,
+  });
+}
+
+// ============================================================
+// 11b. DEFENSAS DEL BOSQUE (se compran en la tienda)
+//      Escudo del bosque: cúpula + burbuja sobre el árbol atacado
+//      Torretas: apuntan solas (lookAt) y disparan a invasores y nodriza
+// ============================================================
+let cargasEscudo = 0;
+let destelloCupula = 0;
+const matCupula = new THREE.MeshBasicMaterial({ color: 0x66ffee, wireframe: true, transparent: true, opacity: 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
+const cupula = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 12, 0, Math.PI * 2, 0, Math.PI / 2), matCupula);
+cupula.scale.set(MUNDO * 1.45, 42, MUNDO * 1.45);
+cupula.visible = false;
+scene.add(cupula);
+
+const geoBurbuja = new THREE.IcosahedronGeometry(1, 2);
+const matBurbuja = new THREE.MeshBasicMaterial({ color: 0x66ffee, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending });
+function crearBurbuja() {
+  const b = new THREE.Mesh(geoBurbuja, matBurbuja);
+  b.visible = false;
+  scene.add(b);
+  return b;
+}
+function mostrarBurbuja(b, arbol, t) {
+  if (!b || mejoras.escudoBosque === 0) return;
+  b.visible = true;
+  b.position.copy(arbol.copa);
+  b.scale.setScalar(arbol.radioCopa + 1.6 + Math.sin(t * 18) * 0.12);
+}
+
+// Si al escudo le quedan cargas, el árbol se salva y el atacante queda aturdido
+function intentarDerribar(arbol, desde, atacante) {
+  if (cargasEscudo > 0) {
+    cargasEscudo--;
+    arbol.cazador = null;
+    restaurarArbol(arbol);
+    chispas(arbol.copa, 0x66ffee, 24, 0.3);
+    destelloCupula = 1;
+    atacante.aturdido = atacante === jefe ? 2 : 3;
+    avisar(`🛡 ¡El escudo salvó un árbol!<small>Bloqueos restantes: ${cargasEscudo}</small>`, 1.8, 'mini');
+    actualizarHUD();
+    return;
+  }
+  derribarArbol(arbol, desde);
+}
+
+const torretas = [];
+let grupoTorretas = null;
+const matBaseTorreta = new THREE.MeshStandardMaterial({ color: 0x5a6478, metalness: 0.7, roughness: 0.35 });
+const matLuzTorreta = new THREE.MeshStandardMaterial({ color: 0x9dff7a, emissive: 0x5aff3a, emissiveIntensity: 1.5 });
+const matBalaTorreta = new THREE.MeshBasicMaterial({ color: 0xb6ff5a });
+const geoBaseTorreta = new THREE.CylinderGeometry(1.1, 1.4, 1, 10);
+const geoPilarTorreta = new THREE.CylinderGeometry(0.35, 0.45, 1.6, 8);
+const geoCabezaTorreta = new THREE.SphereGeometry(0.75, 14, 10);
+const geoCanonTorreta = new THREE.CylinderGeometry(0.16, 0.2, 1.6, 8);
+const geoLuzTorreta = new THREE.SphereGeometry(0.18, 8, 6);
+const ALTO_TORRETA = 3.1;
+
+function construirTorretas(bases) {
+  if (grupoTorretas) scene.remove(grupoTorretas);
+  torretas.length = 0;
+  grupoTorretas = new THREE.Group();
+  const n = stats().torretas;
+  for (let i = 0; i < n; i++) {
+    // Repartidas en dos anillos alrededor del centro, en claros sin árboles
+    const a0 = (i / n) * Math.PI * 2 + 0.4;
+    let pos = null;
+    for (let intento = 0; intento < 40 && !pos; intento++) {
+      const a = a0 + (intento % 2 ? 1 : -1) * intento * 0.05;
+      const r = (i % 2 ? 52 : 30) + (intento % 5) * 2;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (!bases.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < 4.5 * 4.5)) pos = new THREE.Vector3(x, 0, z);
+    }
+    if (!pos) continue;
+    const g = new THREE.Group();
+    g.position.copy(pos);
+    const base = new THREE.Mesh(geoBaseTorreta, matBaseTorreta);
+    base.position.y = 0.5;
+    const pilar = new THREE.Mesh(geoPilarTorreta, matBaseTorreta);
+    pilar.position.y = 1.6;
+    const cabeza = new THREE.Group();
+    cabeza.position.y = ALTO_TORRETA - 0.4;
+    const esfera = new THREE.Mesh(geoCabezaTorreta, matBaseTorreta);
+    const canon = new THREE.Mesh(geoCanonTorreta, matBaseTorreta);
+    canon.rotation.x = Math.PI / 2;  // el cañón apunta a +Z: lookAt() apunta +Z al objetivo
+    canon.position.z = 0.9;
+    const luz = new THREE.Mesh(geoLuzTorreta, matLuzTorreta);
+    luz.position.set(0, 0.45, 0.4);
+    cabeza.add(esfera, canon, luz);
+    g.add(base, pilar, cabeza);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    grupoTorretas.add(g);
+    torretas.push({ grupo: g, cabeza, espera: Math.random(), retroceso: 0 });
+  }
+  scene.add(grupoTorretas);
+  cupula.visible = mejoras.escudoBosque > 0;
+}
+
+const puntaCanon = new THREE.Vector3();
+function actualizarTorretas(dt, t) {
+  // Cúpula del escudo: brilla suave y destella al bloquear
+  destelloCupula = Math.max(0, destelloCupula - dt * 1.5);
+  matCupula.opacity = mejoras.escudoBosque > 0 ? 0.03 + 0.02 * mejoras.escudoBosque + 0.04 * Math.sin(t * 2) ** 2 + destelloCupula * 0.4 : 0;
+
+  if (!torretas.length) return;
+  const s = stats();
+  const combate = estado === 'jugando' && (fase === 'batalla' || fase === 'jefe');
+  const lista = combate ? objetivosVivos() : [];
+  for (const tr of torretas) {
+    const pTorreta = tmpV.copy(tr.grupo.position).setY(ALTO_TORRETA);
+    let mejor = null, dMin = Infinity;
+    for (const o of lista) {
+      const d = o.pos.distanceTo(pTorreta) - (o.tipo === 'jefe' ? jefe.radio : 0);
+      if (d < s.alcanceTorreta && d < dMin) { dMin = d; mejor = o; }
+    }
+    tr.retroceso = Math.max(0, tr.retroceso - dt * 6);
+    tr.cabeza.children[1].position.z = 0.9 - tr.retroceso * 0.35;
+    if (!mejor) { tr.cabeza.rotation.y += dt * 0.6; continue; }
+    tr.cabeza.lookAt(mejor.pos);
+    tr.espera -= dt;
+    if (tr.espera <= 0) {
+      tr.espera = s.cadenciaTorreta;
+      tr.retroceso = 1;
+      tr.cabeza.updateMatrixWorld();
+      puntaCanon.set(0, 0, 1.8).applyMatrix4(tr.cabeza.matrixWorld);
+      const dir = mejor.pos.clone().sub(puntaCanon).normalize();
+      const mesh = new THREE.Mesh(geoBala, matBalaTorreta);
+      mesh.position.copy(puntaCanon);
+      mesh.quaternion.setFromUnitVectors(EJE_Y, dir);
+      scene.add(mesh);
+      balas.push({ mesh, vel: dir.multiplyScalar(65), vida: 1.3, dano: s.danoTorreta });
+    }
+  }
 }
 
 // ============================================================
@@ -1278,7 +2132,7 @@ function explotarMisil(pos) {
   for (const e of [...enemigos]) {
     if (e.malla.position.distanceTo(pos) < 6) danarEnemigo(e, s.danoMisil);
   }
-  if (fase === 'jefe' && jefe.malla && jefe.malla.position.distanceTo(pos) < RADIO_JEFE + 3) danarJefe(s.danoMisil * 2);
+  if (fase === 'jefe' && jefe.malla && jefe.malla.position.distanceTo(pos) < jefe.radio + 3) danarJefe(s.danoMisil * 2);
 }
 
 function actualizarArma(dt) {
@@ -1316,7 +2170,7 @@ function actualizarProyectiles(dt) {
         }
       }
     }
-    if (!fin && fase === 'jefe' && jefe.malla && b.mesh.position.distanceTo(jefe.malla.position) < RADIO_JEFE) {
+    if (!fin && fase === 'jefe' && jefe.malla && b.mesh.position.distanceTo(jefe.malla.position) < jefe.radio) {
       fin = true;
       chispas(b.mesh.position, 0xffb347, 4, 0.18);
       danarJefe(b.dano);
@@ -1337,7 +2191,7 @@ function actualizarProyectiles(dt) {
     m.mesh.position.addScaledVector(m.vel, dt);
     m.mesh.quaternion.setFromUnitVectors(EJE_Y, tmpV.copy(m.vel).normalize());
     if (Math.random() < 0.5) chispas(m.mesh.position, 0xffaa33, 1, 0.12);
-    const radio = o && o.tipo === 'jefe' ? RADIO_JEFE : 1.8;
+    const radio = o && o.tipo === 'jefe' ? jefe.radio : 1.8;
     const impacto = vivo && m.mesh.position.distanceTo(o.pos) < radio;
     if (impacto || m.vida <= 0 || m.mesh.position.y < 0) {
       explotarMisil(m.mesh.position);
@@ -1370,6 +2224,12 @@ const teclas = {};
 addEventListener('keydown', (e) => {
   teclas[e.code] = true;
   if (e.code === 'Space') e.preventDefault();
+  if (fase === 'cinematica' && estado === 'jugando') {
+    if (e.code === 'Enter' || e.code === 'Space') avanzarDialogo();
+    if (e.code === 'Escape') { $('dialogo').classList.remove('ver'); terminarCinematica(); }
+    teclas[e.code] = false;
+    return;
+  }
   if (e.code === 'KeyR') alternarWireframe();
   if (e.code === 'KeyP') alternarPixelado();
   if (e.code === 'KeyF') lanzarMisil();
@@ -1377,9 +2237,13 @@ addEventListener('keydown', (e) => {
     if (estado === 'menu' || estado === 'gameOver') empezarJuego();
     else if (estado === 'tienda') iniciarNivel(nivel + 1);
   }
+  if (e.code === 'KeyT' && estado === 'tienda') alternarTienda();
 });
 addEventListener('keyup', (e) => { teclas[e.code] = false; });
-renderer.domElement.addEventListener('mousedown', (e) => { if (e.button === 0) teclas.Raton = true; });
+renderer.domElement.addEventListener('mousedown', (e) => {
+  if (fase === 'cinematica' && estado === 'jugando') { avanzarDialogo(); return; }
+  if (e.button === 0) teclas.Raton = true;
+});
 addEventListener('mouseup', () => { teclas.Raton = false; });
 addEventListener('mousemove', (e) => {
   mouseNDC.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -1403,7 +2267,7 @@ function alternarWireframe() {
 }
 function aplicarWireframe() {
   scene.traverse((o) => {
-    if (o.material && o !== escudo && 'wireframe' in o.material) o.material.wireframe = modoWire;
+    if (o.material && o !== escudo && o !== cupula && 'wireframe' in o.material) o.material.wireframe = modoWire;
   });
 }
 function alternarPixelado() {
@@ -1437,16 +2301,25 @@ function reiniciarNave() {
 }
 
 function limpiarCombate() {
-  enemigos.forEach((e) => scene.remove(e.malla, e.rayo));
+  enemigos.forEach((e) => scene.remove(e.malla, e.rayo, e.burbuja));
   enemigos.length = 0;
   for (const arr of [balas, orbes, misiles, particulas]) {
     arr.forEach((o) => scene.remove(o.mesh));
     arr.length = 0;
   }
-  if (jefe.malla) scene.remove(jefe.malla, jefe.rayo);
+  if (jefe.malla) scene.remove(jefe.malla, jefe.rayo, jefe.burbuja);
   jefe.malla = null;
   arma.calor = 0; arma.bloqueado = false; arma.recargaMisil = 0;
-  ['hudBosque', 'hudEnemigos', 'barraJefe', 'aviso'].forEach((id) => mostrar(id, false));
+  if (!cine.terminada) { // por si se reinicia en medio de una cinemática
+    cine.terminada = true;
+    if (cine.actor && cine.actor !== jefe.malla) scene.remove(cine.actor);
+    cine.actor = null;
+    cine.alTerminar = null;
+  }
+  $('cine').classList.remove('activa');
+  $('dialogo').classList.remove('ver');
+  mostrar('cine', false);
+  ['hudBosque', 'hudEnemigos', 'hudEscudoB', 'barraJefe', 'aviso'].forEach((id) => mostrar(id, false));
 }
 
 function empezarJuego() {
@@ -1464,6 +2337,8 @@ function iniciarNivel(n) {
   limpiarCombate();
   reiniciarNave();
   construirBosque(nivel, Math.floor(Math.random() * 1e9));
+  cargasEscudo = stats().bloqueos;
+  mostrar('hudEscudoB', cargasEscudo > 0);
   fase = 'cristales';
   colocarCristales();
   if (modoWire) aplicarWireframe();
@@ -1474,6 +2349,9 @@ function iniciarNivel(n) {
   ['hud', 'radar', 'info', 'arma', 'mira'].forEach((id) => mostrar(id, true));
   actualizarHUD();
   actualizarInfo();
+  const esc = escenarioDeNivel(nivel);
+  const pista = { nodriza: ' · ¡Jefe final: Nave Nodriza!', comandante: ' · Mini jefe: Comandante Krayl' }[eventoNivel(nivel)] ?? '';
+  avisar(`NIVEL ${nivel}<small>${esc.nombre} · ${esc.subtitulo}${pista}</small>`, 3.2, 'calmo');
 }
 
 function nivelCompletado() {
@@ -1481,10 +2359,21 @@ function nivelCompletado() {
   document.body.classList.remove('jugando');
   teclas.Raton = false;
   const vivos = colisionadores.filter((c) => c.vivo).length;
+  const bono = vivos * DIFICULTAD.monedasPorArbol;
+  monedas += bono;
+  monedasNivel += bono;
   const sig = parametrosNivel(nivel + 1);
+  const proximo = {
+    nodriza: '⚠ <b>Al final del próximo nivel llega la NAVE NODRIZA.</b>',
+    comandante: '⚠ <b>El Comandante Krayl llega en el próximo nivel.</b>',
+    espia: 'Cuidado: en el próximo nivel un espía podría pedir refuerzos...',
+  }[eventoNivel(nivel + 1)] ?? '';
   $('textoNivel').innerHTML =
-    `Salvaste <b>${vivos}</b> de ${colisionadores.length} árboles y ganaste <b>${monedasNivel}</b> monedas en este nivel.<br>` +
-    `Siguiente bosque: ${sig.arboles} árboles, ángulo ${sig.anguloGrados}°, ${Math.min(3 + (nivel + 1) * 2, 13)} invasores y una nodriza más resistente.`;
+    `Salvaste <b>${vivos}</b> de ${colisionadores.length} árboles (bono +${bono}) y ganaste <b>${monedasNivel}</b> monedas en este nivel.` +
+    (proximo ? `<div class="escenario" style="color:#ffb3b3">${proximo}</div>` : '') +
+    `<div class="escenario">Siguiente escenario: <b>${sig.escenario.nombre}</b> (${sig.escenario.subtitulo.toLowerCase()}) · ` +
+    `${sig.arboles} árboles · ${DIFICULTAD.invasores(nivel + 1)} invasores.</div>`;
+  alternarTienda(false);
   renderTienda();
   mostrar('mira', false);
   mostrar('tienda', true);
@@ -1511,6 +2400,7 @@ function actualizarHUD() {
   $('vidas').textContent = '❤'.repeat(Math.max(vidas, 0)) || '—';
   $('monedas').textContent = monedas;
   $('total').textContent = total;
+  $('escudoBN').textContent = cargasEscudo;
   if (fase !== 'cristales') {
     $('bosquePct').textContent = `${Math.max(0, Math.round(100 * (1 - batalla.destruidos / batalla.limite)))}%`;
     $('enemigosN').textContent = enemigos.length;
@@ -1521,7 +2411,7 @@ function actualizarInfo() {
   const i = infoBosque;
   const raster = modoWire ? 'wireframe' : modoPixel ? 'pixelado' : 'normal';
   $('info').textContent =
-    `L-System: ${AXIOMA} → ${REGLAS.F} · iteraciones ${i.iteraciones} · ángulo ${i.anguloGrados}° · ` +
+    `${i.escenario?.nombre ?? ''} · L-System: ${AXIOMA} → ${REGLAS.F} · iteraciones ${i.iteraciones} · ángulo ${i.anguloGrados}° · ` +
     `${i.arboles} árboles (${i.ramas} ramas) · semilla ${i.semilla} · raster: ${raster}`;
 }
 
@@ -1586,8 +2476,21 @@ function revisarColisiones() {
   if (nav.invulnerable <= 0) {
     const arbol = chocaConArbol(nave.position);
     if (arbol) {
-      recibirDanio(arbol.base, '¡Tu nave se estrelló contra un árbol!');
-      if (estado !== 'jugando') return;
+      if (DIFICULTAD.arbolQuitaVida) {
+        recibirDanio(arbol.base, '¡Tu nave se estrelló contra un árbol!');
+        if (estado !== 'jugando') return;
+      } else {
+        rebotar(arbol.base);
+      }
+    }
+  }
+  // Las torretas son sólidas: la nave se desliza alrededor
+  for (const tr of torretas) {
+    const dx = nave.position.x - tr.grupo.position.x, dz = nave.position.z - tr.grupo.position.z;
+    const d = Math.hypot(dx, dz);
+    if (nave.position.y < ALTO_TORRETA + 0.6 && d < 1.4 + RADIO_NAVE && d > 0.001) {
+      nave.position.x = tr.grupo.position.x + (dx / d) * (1.4 + RADIO_NAVE);
+      nave.position.z = tr.grupo.position.z + (dz / d) * (1.4 + RADIO_NAVE);
     }
   }
   if (fase !== 'cristales') return;
@@ -1597,7 +2500,7 @@ function revisarColisiones() {
       total++;
       dispararMorph(0x66ffee);
       reubicarCristal(c);
-      ganarMonedas(2);
+      ganarMonedas(DIFICULTAD.monedasCristal);
       if (puntos >= parametrosNivel(nivel).meta) return iniciarBatalla();
     }
   }
@@ -1634,7 +2537,9 @@ renderer.setAnimationLoop(() => {
   animarCristales(t);
   actualizarMorph(dt);
 
-  if (estado === 'jugando') {
+  if (estado === 'jugando' && fase === 'cinematica') {
+    actualizarCinematica(dt, t);
+  } else if (estado === 'jugando') {
     actualizarNave(dt);
     actualizarCamara(dt);
     actualizarArma(dt);
@@ -1658,6 +2563,8 @@ renderer.setAnimationLoop(() => {
 
   actualizarArbolesCayendo(dt);
   actualizarParticulas(dt);
+  actualizarClima(dt, t);
+  actualizarTorretas(dt, t);
   renderer.render(scene, camera);
 });
 
